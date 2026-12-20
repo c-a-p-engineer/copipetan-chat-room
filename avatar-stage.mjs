@@ -1,27 +1,56 @@
 import {profiles,selectedAvatar,selectAvatar,listenAvatar} from './avatars.mjs?v=6';
 import {bindAvatar} from './avatar-motion.mjs?v=6';
+import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=7';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), status=$('stageStatus'), badge=$('avatarLabel'), poster=$('poster');
 const placeholder=$('avatarPlaceholder'), selection=$('avatar'), wave=$('wave');
-let serial=0,active,enginePromise;
+let serial=0,posterSerial=0,active,enginePromise,currentEngine,mode='loading',photoResult='loading';
+let storage;
+try{storage=window.localStorage}catch{}
+let view=initialPreset(storage);
+const controlsUI=$('cameraPresets');
+const cameraButtons=[...controlsUI.querySelectorAll('button[data-view]')];
 const resources=new Map();
+function syncCameraControls(){
+ for(const button of cameraButtons)button.setAttribute('aria-pressed',String(button.dataset.view===view));
+}
+function describe(){
+ const name=view==='full'&&selectedAvatar()==='heavy'?'全体（胸像）':cameraPresets[view].label;
+ if(mode==='3d'){status.textContent='3D · ドラッグで回転';return;}
+ if(mode==='loading'){status.textContent='3Dを読み込み中';return;}
+ if(photoResult==='error'){status.textContent='モデル画像を表示できません';return;}
+ if(photoResult==='original'){status.textContent=name+'画像なし · 通常の静止画を表示';return;}
+ if(photoResult==='loading'){status.textContent='静止画を読み込み中';return;}
+ status.textContent='静止画 · '+name;
+}
 
-function showPoster(profile,token){
- poster.hidden=true;
- placeholder.hidden=false;
- const picture=new Image();
- picture.onload=()=>{
-   if(token!==serial||active)return;
-   poster.src=picture.src;poster.alt=profile.label+'の静止画';
-   placeholder.hidden=true;poster.hidden=false;
- };
- picture.onerror=()=>{
-   if(token!==serial||active)return;
-   placeholder.textContent=profile.label+'の画像を表示できません';
- };
+function showPoster(profile,id,token){
+ const posterRequest=++posterSerial, preset=view;
+ const target=posterFor(id,preset,profile.poster);
+ const stillCurrent=()=>token===serial&&posterRequest===posterSerial&&!active;
+ photoResult='loading';describe();
  placeholder.textContent=profile.label;
- picture.src=profile.poster;
+ if(poster.hidden)placeholder.hidden=false;
+ function fetch(path,fallback){
+  const picture=new Image();
+  picture.onload=()=>{
+    if(!stillCurrent())return;
+    poster.src=picture.src;
+    poster.alt=profile.label+'の'+(fallback?'通常':cameraPresets[preset].label)+'の静止画';
+    placeholder.hidden=true;poster.hidden=false;
+    photoResult=fallback?'original':'matched';describe();
+  };
+  picture.onerror=()=>{
+    if(!stillCurrent())return;
+    if(!fallback&&path!==profile.poster){fetch(profile.poster,true);return;}
+    poster.hidden=true;placeholder.hidden=false;
+    placeholder.textContent=profile.label+'の画像を表示できません';
+    photoResult='error';describe();
+  };
+  picture.src=path;
+ }
+ fetch(target,false);
 }
 async function boot(){
  const [T,{GLTFLoader},{OrbitControls}]=await Promise.all([
@@ -35,12 +64,12 @@ async function boot(){
  controls.enableDamping=true;controls.enablePan=false;
  scene.add(new T.HemisphereLight(0xfff1e5,0x8a7dd0,2.5));
  const sun=new T.DirectionalLight(0xffe5c8,2);sun.position.set(-3,6,4);scene.add(sun);
- const engine={T,r,scene,cam,controls,loader:new GLTFLoader(),lost:false,lastAspect:0};
+ const engine={T,r,scene,cam,controls,loader:new GLTFLoader(),lost:false,lastFit:0};
  function resize(){
    const {width,height}=stage.getBoundingClientRect();if(width<=0||height<=0)return;
    const previous=cam.aspect;
    cam.aspect=width/height;r.setSize(width,height,false);
-   if(active&&active.kind!=='round'&&Math.abs(previous-cam.aspect)>.28)setCamera(engine,active,false);
+   if(active&&Math.abs(previous-cam.aspect)>.10)setCamera(engine,active,view,false);
    cam.updateProjectionMatrix();
  }
  new ResizeObserver(resize).observe(stage);resize();
@@ -61,29 +90,19 @@ async function boot(){
  requestAnimationFrame(frame);
  return engine;
 }
-function cameraDistance(T,cam,bounds,kind){
- const size=bounds.getSize(new T.Vector3()), factor=kind==='human' ? .64:.79;
- const f=Math.tan(T.MathUtils.degToRad(cam.fov*.5));
- const portraitH=size.y*factor, portraitW=Math.min(size.x,size.y*(kind==='human' ? .52:.85));
- return (Math.max(portraitH*.5/f,portraitW*.5/(f*Math.max(.35,cam.aspect)))+.13*size.z)*1.08;
-}
-function setCamera(engine,asset,reset){
+function setCamera(engine,asset,preset,reset){
  const {T,cam,controls}=engine;
- if(asset.kind==='round'){
-  cam.position.set(3.1,2.35,5.9);controls.target.set(0,1.36,0);
-  cam.near=.05;cam.far=100;controls.minDistance=3.4;controls.maxDistance=11;
- }else{
-  const size=asset.bounds.getSize(new T.Vector3());
-  const center=asset.bounds.getCenter(new T.Vector3());
-  center.y=asset.bounds.min.y+size.y*(asset.kind==='human' ? .71:.66);
-  const defaultDirection=new T.Vector3(asset.kind==='human' ? .10:.34,.08,1).normalize();
-  const dir=reset?defaultDirection:cam.position.clone().sub(controls.target).normalize();
-  const d=cameraDistance(T,cam,asset.bounds,asset.kind);
-  cam.position.copy(center).addScaledVector(dir,d);
-  controls.target.copy(center);
-  cam.near=Math.max(.001,size.y*.012);cam.far=Math.max(30,size.y*25);
-  controls.minDistance=d*.61;controls.maxDistance=d*2.7;
- }
+ const box=framing(asset.bounds,asset.kind,preset,asset.head);
+ const center=new T.Vector3(...box.center);
+ const oldDistance=cam.position.distanceTo(controls.target), oldFit=engine.lastFit;
+ const dir=reset?new T.Vector3(...box.direction).normalize():cam.position.clone().sub(controls.target).normalize();
+ const direction=[dir.x,dir.y,dir.z];
+ const fit=framingDistance(box,direction,cam.fov,cam.aspect,{margin:preset==='full'?1.14:1.05});
+ const ratio=reset||oldFit<=0?1:T.MathUtils.clamp(oldDistance/oldFit,.68,2.7);
+ cam.position.copy(center).addScaledVector(dir,fit*ratio);
+ controls.target.copy(center);controls.minDistance=fit*.64;controls.maxDistance=fit*2.85;
+ cam.near=Math.max(.001,box.height*.009);cam.far=Math.max(30,box.height*25);
+ engine.lastFit=fit;
  cam.updateProjectionMatrix();controls.update();
 }
 function load(engine,id,profile){
@@ -98,7 +117,11 @@ function load(engine,id,profile){
    const bounds=new T.Box3().setFromObject(container);
    if(bounds.isEmpty()||!Number.isFinite(bounds.min.y)||bounds.max.y-bounds.min.y<1e-5)throw Error('model bounds missing');
    const motion=bindAvatar(T,glb,container,profile.kind);
-   return {container,bounds,motion,kind:profile.kind};
+   container.updateWorldMatrix(true,true);
+   const headNode=profile.kind==='human'?glb.scene.getObjectByName('J_Bip_C_Head')
+     :profile.kind==='heavy'?glb.scene.getObjectByName('Head'):null;
+   const head=headNode?.getWorldPosition(new T.Vector3());
+   return {container,bounds,motion,head,kind:profile.kind};
  }).catch(e=>{resources.delete(id);throw e});
  resources.set(id,pending);return pending;
 }
@@ -113,25 +136,37 @@ async function showAvatar(id){
  detach(); badge.textContent=p.label;stage.setAttribute('aria-label',p.label+'の表示');
  selection.value=id;
  wave.textContent='手を振る';
- showPoster(p,token);
- status.textContent='3Dを読み込み中';
+ mode='loading';poster.hidden=true;
+ showPoster(p,id,token);
+ const fullButton=$('fullView');
+ fullButton.title=id==='heavy'?'グリットは制作済みの胸像全体を表示':'モデルの全身を表示';
+ fullButton.setAttribute('aria-label',id==='heavy'?'全身（グリットの胸像全体）':'全身');
  try{
    enginePromise??=boot();
    const engine=await enginePromise;
    if(token!==serial)return;
-   if(engine.lost){status.textContent='静止画表示 · 3D接続の復帰待ち';return;}
+   if(engine.lost){mode='poster';describe();return;}
    const model=await load(engine,id,p);
    if(token!==serial||engine.lost)return;
-   active=model;engine.scene.add(model.container);setCamera(engine,model,true);
+   active=model;currentEngine=engine;engine.scene.add(model.container);setCamera(engine,model,view,true);
    engine.r.domElement.hidden=false;poster.hidden=true;placeholder.hidden=true;
    window.voxelMotion=t=>{if(active===model)model.motion.play(t);};
-   status.textContent='3D · ドラッグで回転';
+   mode='3d';describe();
  }catch(e){
    if(token!==serial)return;
    console.warn('Avatar 3D is unavailable',e);
-   status.textContent='静止画表示 · 3Dを利用できません';
+   mode='poster';describe();
  }
 }
+for(const button of cameraButtons)button.addEventListener('click',()=>{
+ const next=button.dataset.view;
+ if(!savePreset(storage,next))return;
+ view=next;syncCameraControls();
+ if(active&&currentEngine){setCamera(currentEngine,active,view,true);return;}
+ const id=selectedAvatar();
+ showPoster(profiles[id],id,serial);
+});
+syncCameraControls();
 selection.addEventListener('change',()=>selectAvatar(selection.value));
 listenAvatar(showAvatar);
 void showAvatar(selectedAvatar());

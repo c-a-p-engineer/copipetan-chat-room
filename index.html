@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
-<link rel="stylesheet" href="./room.css?v=6">
+<link rel="stylesheet" href="./room.css?v=7">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -33,6 +33,12 @@
         <img id="poster" src="./blonde.png?v=6" alt="ルビィの静止画">
         <span class="avatar-label" id="avatarLabel">ルビィ</span>
         <span class="stage-status" id="stageStatus" role="status">3Dを読み込み中</span>
+      </div>
+      <div class="camera-presets" id="cameraPresets" role="group" aria-label="カメラの位置">
+        <span class="camera-caption" aria-hidden="true">カメラ</span>
+        <button type="button" data-view="face" aria-pressed="false">顔アップ</button>
+        <button type="button" data-view="upper" aria-pressed="true">上半身</button>
+        <button type="button" data-view="full" aria-pressed="false" id="fullView">全身</button>
       </div>
       <div class="speech" aria-label="こぴぺたんの最新の返事">
         <span class="speaker"><span aria-hidden="true"></span>こぴぺたん</span>
@@ -94,6 +100,6 @@
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
 <script type="module" src="./chat.mjs?v=6"></script>
-<script type="module" src="./avatar-stage.mjs?v=6"></script>
+<script type="module" src="./avatar-stage.mjs?v=7"></script>
 </body>
 </html>

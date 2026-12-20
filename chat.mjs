@@ -1,3 +1,4 @@
+import {listenAvatar,voiceFor,setAvatarVoice} from './avatars.mjs?v=6';
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), form=$('#talk'), submit=form.querySelector('button[type=submit]'), micLabel=$('#micLabel'), latest=$('#latest');
 const voiceOn=$('#voiceOn'), voiceState=$('#voiceState'), starter=$('#starter'), jump=$('#jumpLatest'), settings=$('#settings');
 const micStates={
@@ -37,12 +38,15 @@ window.visualViewport?.addEventListener('resize',syncViewport);
 words.addEventListener('focus',syncViewport);
 words.addEventListener('blur',()=>setTimeout(syncViewport,0));
 syncViewport();
-try {
- voiceOn.checked=localStorage.getItem('mascot-sound')!=='off';
- const selected=localStorage.getItem('mascot-voice');
- if(['mio','yamato'].includes(selected))voice.value=selected;
-} catch {}
-voice.addEventListener('change',()=>{try{localStorage.setItem('mascot-voice',voice.value)}catch{}});
+try{voiceOn.checked=localStorage.getItem('mascot-sound')!=='off'}catch{}
+voice.value=voiceFor();
+voice.addEventListener('change',()=>setAvatarVoice(voice.value));
+listenAvatar(()=>{
+ voice.value=voiceFor();
+ // Do not let an old avatar's pending voice play over a new avatar.
+ audioRevision++;
+ try{currentAudio?.stop()}catch{}
+});
 function syncVoice(){voiceState.textContent=voiceOn.checked?'オン':'オフ';voice.disabled=!voiceOn.checked;}
 syncVoice();
 $('#wave').onclick=()=>{if(window.voxelMotion)window.voxelMotion('wave');else setNote('3Dが読み込めていないため、手を振る表示は使えません。');};

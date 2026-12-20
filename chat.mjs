@@ -6,7 +6,7 @@ let memory=[],warmTts=null,dropUntil=0;
 const Audio=window.AudioContext||window.webkitAudioContext;
 function getWorker(){
  if(worker)return worker;
- worker=new Worker(new URL('./engine.worker.mjs',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./engine.worker.mjs?v=3',import.meta.url),{type:'module'});
  worker.onmessage=({data:{id,result,error}})=>{const p=pending.get(id);if(!p)return;clearTimeout(p.timer);pending.delete(id);error?p.reject(Error(error)):p.resolve(result)};
  worker.onerror=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('worker'))}pending.clear();worker.terminate();worker=null};
  return worker;
@@ -21,8 +21,8 @@ async function speak(a,selected,token){
  readyTts=true;
  if(!audio.length||(token!==undefined&&token!==sequence))return;
  const b=ctx.createBuffer(1,audio.length,sampleRate);b.copyToChannel(audio,0);
- const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);currentAudio=s;setNote('こぴぺたんが返事をしています');
- await new Promise(resolve=>{s.onended=resolve;s.start()});if(currentAudio===s)currentAudio=null;
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);currentAudio=s;window.voxelSpeaking=true;setNote('こぴぺたんが返事をしています');
+ try{await new Promise(resolve=>{s.onended=resolve;s.start()});}finally{window.voxelSpeaking=false;if(currentAudio===s)currentAudio=null;}
 }
 function resetVad(){pre=[];clip=[];active=false;quiet=0;total=0;voiced=0}
 async function talk(raw,{fromMic=false}={}){

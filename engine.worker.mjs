@@ -5,7 +5,7 @@ async function open(key){
  if(!models[key])models[key]=(async()=>{let failure;for(const u of base){try{const m=await import(u+key+'.mjs');return await m.load(keys[key])}catch(e){failure=e}}throw failure})().catch(e=>{delete models[key];throw e});
  return models[key]
 }
-const card='名前：こぴぺたん。金髪のフィギュア風の、気さくな会話相手。自然な日本語で、一度に一、二文で答える。知らないことは分からないと伝える。';
+const card='名前：こぴぺたん。クリーム色の卓上マスコットロボで、気さくな会話相手。自然な日本語で、一度に一、二文で答える。知らないことは分からないと伝える。';
 self.onmessage=async({data:{id,op,key,messages,voice,text,pcm}})=>{
  try{let result,tx=[];
  if(op==='warm'){await open(key);result=true}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
-<link rel="stylesheet" href="./room.css?v=7">
+<link rel="stylesheet" href="./room.css?v=8">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -40,8 +40,8 @@
         <button type="button" data-view="upper" aria-pressed="true">上半身</button>
         <button type="button" data-view="full" aria-pressed="false" id="fullView">全身</button>
       </div>
-      <div class="speech" aria-label="こぴぺたんの最新の返事">
-        <span class="speaker"><span aria-hidden="true"></span>こぴぺたん</span>
+      <div class="speech" aria-label="最新の返事">
+        <span class="speaker"><span aria-hidden="true"></span><strong id="latestSpeaker">こぴぺたん</strong></span>
         <p id="latest">こんにちは。文字でも、マイクでも話しかけてね。</p>
       </div>
     </div>
@@ -61,7 +61,10 @@
     </div>
 
     <div class="compose">
-      <p class="status" id="note" role="status" aria-live="polite">文字かマイクで話しかけてね。</p>
+      <div class="compose-status">
+        <p class="status" id="note" role="status" aria-live="polite" tabindex="-1">文字かマイクで話しかけてね。</p>
+        <button type="button" id="speechStop" class="speech-stop" aria-label="読み上げを止める" hidden><span aria-hidden="true">■</span> 読み上げ停止</button>
+      </div>
       <form id="talk">
         <button type="button" id="mic" data-state="off" aria-pressed="false" aria-label="マイクを開始" aria-describedby="note">
           <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg>
@@ -86,20 +89,26 @@
       <select id="avatar" aria-describedby="avatarHelp">
         <option value="blonde" selected>ルビィ</option>
         <option value="heavy">グリット</option>
-        <option value="round">マスコットロボ（これまでの姿）</option>
+        <option value="round">マスコットロボ</option>
       </select>
       <p class="setting-note" id="avatarHelp">姿を変えても会話の履歴はそのままです。</p>
       <label class="setting-field" for="voices">このアバターの読み上げ音声</label>
       <select id="voices"><option value="mio">chibi · mio</option><option value="yamato">chibi · yamato</option></select>
-      <div class="setting-actions">
-        <button type="button" id="wave">手を振る</button>
-      </div>
+      <fieldset class="motion-test" aria-describedby="motionHint">
+        <legend>モーションお試し</legend>
+        <div class="motion-buttons">
+          <button type="button" data-motion="wave" disabled>手を振る</button>
+          <button type="button" data-motion="nod" disabled>うなずく</button>
+          <button type="button" data-motion="happy" disabled>よろこぶ</button>
+        </div>
+        <p class="setting-note" id="motionHint" role="status">静止画または3D読み込み中は、動作テストを利用できません。</p>
+      </fieldset>
       <p class="about">最初の会話・音声入力・読み上げではモデルをダウンロードします。会話や音声はブラウザ内で処理し、履歴はページを開いている間だけ残ります。返事を読み上げている間はマイクが一時停止します。</p>
     </div>
   </dialog>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
-<script type="module" src="./chat.mjs?v=6"></script>
-<script type="module" src="./avatar-stage.mjs?v=7"></script>
+<script type="module" src="./chat.mjs?v=8"></script>
+<script type="module" src="./avatar-stage.mjs?v=8"></script>
 </body>
 </html>

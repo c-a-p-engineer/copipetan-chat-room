@@ -1,8 +1,8 @@
 // Avatar preference is independent of the conversation, the model assets and sound on/off.
 export const profiles=Object.freeze({
- blonde:Object.freeze({label:'ルビィ', option:'ルビィ', kind:'human', glb:'./blonde.glb?v=6', poster:'./blonde.png?v=6', voice:'mio', welcome:true}),
- heavy:Object.freeze({label:'グリット', option:'グリット', kind:'heavy', glb:'./heavy.glb?v=6', poster:'./heavy.png?v=6', voice:'yamato', welcome:true}),
- round:Object.freeze({label:'マスコットロボ', option:'マスコットロボ（これまでの姿）', kind:'round', glb:'./Chibi-Copipetan.glb?v=3', poster:'./chibi-angle.png?v=3', voice:'mio', welcome:false})
+ blonde:Object.freeze({label:'ルビィ', option:'ルビィ', kind:'human', glb:'./blonde.glb?v=8', poster:'./blonde.png?v=6', voice:'mio', welcome:true}),
+ heavy:Object.freeze({label:'グリット', option:'グリット', kind:'heavy', glb:'./heavy.glb?v=8', poster:'./heavy.png?v=8', voice:'yamato', welcome:true}),
+ round:Object.freeze({label:'マスコットロボ', option:'マスコットロボ', kind:'round', glb:'./Chibi-Copipetan.glb?v=3', poster:'./chibi-angle.png?v=3', voice:'mio', welcome:false})
 });
 const listeners=new Set(), voices=new Map();
 const avatarKey='mascot-avatar-v6';

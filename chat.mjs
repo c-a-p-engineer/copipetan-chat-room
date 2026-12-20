@@ -1,6 +1,6 @@
-import {listenAvatar,voiceFor,setAvatarVoice} from './avatars.mjs?v=6';
+import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles} from './avatars.mjs?v=8';
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), form=$('#talk'), submit=form.querySelector('button[type=submit]'), micLabel=$('#micLabel'), latest=$('#latest');
-const voiceOn=$('#voiceOn'), voiceState=$('#voiceState'), starter=$('#starter'), jump=$('#jumpLatest'), settings=$('#settings');
+const voiceOn=$('#voiceOn'), voiceState=$('#voiceState'), starter=$('#starter'), jump=$('#jumpLatest'), settings=$('#settings'), speechStop=$('#speechStop');
 const micStates={
  off:['マイク','マイクを開始'],
  starting:['準備中','マイクの準備を中止'],
@@ -43,13 +43,29 @@ voice.value=voiceFor();
 voice.addEventListener('change',()=>setAvatarVoice(voice.value));
 listenAvatar(()=>{
  voice.value=voiceFor();
- // Do not let an old avatar's pending voice play over a new avatar.
- audioRevision++;
- try{currentAudio?.stop()}catch{}
+ avatarEpoch++;
+ // The text reply already requested will finish; a departed avatar won't speak.
+ cancelSpeech('avatar');
 });
 function syncVoice(){voiceState.textContent=voiceOn.checked?'オン':'オフ';voice.disabled=!voiceOn.checked;}
 syncVoice();
-$('#wave').onclick=()=>{if(window.voxelMotion)window.voxelMotion('wave');else setNote('3Dが読み込めていないため、手を振る表示は使えません。');};
+const motionButtons=[...document.querySelectorAll('[data-motion]')];
+const motionHint=$('#motionHint');
+function syncMotionTest(){
+ const available=typeof window.voxelMotion==='function';
+ for(const button of motionButtons)button.disabled=!available;
+ motionHint.textContent=available?'押すと設定を閉じ、ステージで動きを確認できます。'
+   :'静止画または3D読み込み中は、動作テストを利用できません。';
+}
+window.addEventListener('mascot-motion-state',syncMotionTest);
+for(const button of motionButtons)button.addEventListener('click',()=>{
+ const act=window.voxelMotion;
+ if(typeof act!=='function')return;
+ const motion=button.dataset.motion;
+ settings.close();
+ requestAnimationFrame(()=>{if(window.voxelMotion===act)act(motion)});
+});
+syncMotionTest();
 let followLog=true;
 function scrollLatest(force=false){
  if(force)followLog=true;
@@ -72,52 +88,123 @@ function setEntry(entry,text){
  entry.textContent=text;
  scrollLatest();
 }
-let worker,count=0,pending=new Map(),ctx,live=false,turnBusy=false,asrBusy=false,sequence=0,stream,micGraph,currentAudio,readyLlm=false,readyTts=false;
-let memory=[],warmTts=null,dropUntil=0, audioRevision=0;
+const channels={dialogue:{worker:null,pending:new Map()},speech:{worker:null,pending:new Map()}};
+let count=0,ctx,live=false,turnBusy=false,asrBusy=false,sequence=0,stream,micGraph,readyLlm=false;
+let memory=[],warmTts=null,dropUntil=0,avatarEpoch=0,activeSpeech=null;
 let analyser=null,waveform=null;
 window.mascotMouthLevel=()=>{
  if(!analyser||!waveform)return 0; analyser.getFloatTimeDomainData(waveform);
  let sum=0;for(const v of waveform)sum+=v*v;
  return Math.min(1,Math.max(0,(Math.sqrt(sum/waveform.length)-.009)*5));
 };
-voiceOn.onchange=()=>{audioRevision++;syncVoice();try{localStorage.setItem('mascot-sound',voiceOn.checked?'on':'off')}catch{}
- if(voiceOn.checked)void audioContext().catch(()=>{});else try{currentAudio?.stop()}catch{}
+function clearSpeaking(){
+ analyser=null;waveform=null;window.voxelSpeaking=false;
+}
+function cancelSpeech(reason){
+ const job=activeSpeech;
+ if(!job||job.abort.signal.aborted)return false;
+ job.reason=reason;
+ clearSpeaking();
+ job.abort.abort();
+ try{job.source?.stop()}catch{}
+ speechStop.hidden=true;
+ return true;
+}
+speechStop.addEventListener('click',event=>{
+ if(cancelSpeech('user')){
+  setNote('読み上げを止めました。');
+  if(event.detail===0)note.focus({preventScroll:true});
+ }
+});
+voiceOn.onchange=()=>{
+ syncVoice();
+ try{localStorage.setItem('mascot-sound',voiceOn.checked?'on':'off')}catch{}
+ if(voiceOn.checked)void audioContext().catch(()=>{});else cancelSpeech('muted');
 };
 const Audio=window.AudioContext||window.webkitAudioContext;
-function getWorker(){
- if(worker)return worker;
- worker=new Worker(new URL('./engine.worker.mjs?v=3',import.meta.url),{type:'module'});
- worker.onmessage=({data:{id,result,error}})=>{const p=pending.get(id);if(!p)return;clearTimeout(p.timer);pending.delete(id);error?p.reject(Error(error)):p.resolve(result)};
- worker.onerror=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('worker'))}pending.clear();worker.terminate();worker=null};
+function getWorker(lane){
+ if(lane.worker)return lane.worker;
+ const worker=new Worker(new URL('./engine.worker.mjs?v=8',import.meta.url),{type:'module'});
+ lane.worker=worker;
+ worker.onmessage=({data:{id,result,error}})=>{
+  const p=lane.pending.get(id);if(!p)return;
+  error?p.finish(Error(error)):p.finish(null,result);
+ };
+ worker.onerror=()=>{
+  for(const p of lane.pending.values())p.finish(Error('worker'));
+  worker.terminate();if(lane.worker===worker)lane.worker=null;
+ };
  return worker;
 }
-function call(op,data={},tx=[]){return new Promise((resolve,reject)=>{const id=++count,timer=setTimeout(()=>{pending.delete(id);reject(Error('timeout'))},150000);pending.set(id,{resolve,reject,timer});try{getWorker().postMessage({id,op,...data},tx)}catch(e){clearTimeout(timer);pending.delete(id);reject(e)}})}
+function call(op,data={},tx=[],signal){
+ // TTS inference is synchronous inside WASM. Isolate it so even a stopped
+ // synthesis still working in the background cannot queue text or mic jobs.
+ const lane=op==='tts'||(op==='warm'&&data.key==='tts')?channels.speech:channels.dialogue;
+ return new Promise((resolve,reject)=>{
+  if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return;}
+  const id=++count;
+  const finish=(error,result)=>{
+   if(!lane.pending.delete(id))return;
+   clearTimeout(timer);signal?.removeEventListener('abort',cancel);
+   if(error)reject(error);else resolve(result);
+  };
+  const cancel=()=>finish(new DOMException('Aborted','AbortError'));
+  const timer=setTimeout(()=>finish(Error('timeout')),150000);
+  lane.pending.set(id,{finish});
+  signal?.addEventListener('abort',cancel,{once:true});
+  try{getWorker(lane).postMessage({id,op,...data},tx)}catch(e){finish(e)}
+ });
+}
 async function audioContext(){if(!Audio)throw Error('AudioContext missing');ctx??=new Audio();if(ctx.state==='suspended')await ctx.resume();return ctx}
-function warmSpeaker(){return warmTts??=(call('warm',{key:'tts'}).then(()=>readyTts=true).catch(e=>{warmTts=null;throw e}))}
-async function speak(a,selected,token){
- if(!voiceOn.checked||!selected||!ctx)return;
- const revision=audioRevision;
- if(!readyTts)setNote('音声モデルを準備中…','paused');
- const {audio,sampleRate}=await call('tts',{text:a.slice(0,220),voice:selected});
- readyTts=true;
- if(!voiceOn.checked||revision!==audioRevision||!audio.length||(token!==undefined&&token!==sequence))return;
- const b=ctx.createBuffer(1,audio.length,sampleRate);b.copyToChannel(audio,0);
- const s=ctx.createBufferSource();s.buffer=b;const meter=ctx.createAnalyser();meter.fftSize=512;s.connect(meter);meter.connect(ctx.destination);analyser=meter;waveform=new Float32Array(meter.fftSize);currentAudio=s;window.voxelSpeaking=true;setNote('声で返事をしています。','paused');
- try{await new Promise(resolve=>{s.onended=resolve;s.start()});}finally{window.voxelSpeaking=false;if(currentAudio===s){currentAudio=null;analyser=null;waveform=null;}s.disconnect();meter.disconnect();}
+function warmSpeaker(){return warmTts??=(call('warm',{key:'tts'}).catch(e=>{warmTts=null;throw e}))}
+async function speak(text,selected,token){
+ if(!voiceOn.checked||!selected||!ctx)return 'silent';
+ const job={abort:new AbortController(),source:null,token,reason:null};
+ activeSpeech=job;speechStop.hidden=false;
+ const signal=job.abort.signal;
+ let meter;
+ try{
+  setNote('読み上げを準備中…','paused');
+  const {audio,sampleRate}=await call('tts',{text:text.slice(0,220),voice:selected},[],signal);
+  if(signal.aborted||!voiceOn.checked||!audio.length||(token!==undefined&&token!==sequence))return job.reason??'silent';
+  const b=ctx.createBuffer(1,audio.length,sampleRate);b.copyToChannel(audio,0);
+  const src=ctx.createBufferSource();job.source=src;src.buffer=b;
+  meter=ctx.createAnalyser();meter.fftSize=512;src.connect(meter);meter.connect(ctx.destination);
+  analyser=meter;waveform=new Float32Array(meter.fftSize);window.voxelSpeaking=true;
+  setNote('声で返事をしています。','paused');
+  await new Promise((resolve,reject)=>{
+   const finish=()=>{src.onended=null;signal.removeEventListener('abort',finish);resolve()};
+   src.onended=finish;signal.addEventListener('abort',finish,{once:true});
+   try{src.start()}catch(e){src.onended=null;signal.removeEventListener('abort',finish);reject(e)}
+  });
+  return job.reason??'played';
+ }catch(e){
+  if(signal.aborted)return job.reason??'stopped';
+  throw e;
+ }finally{
+  if(activeSpeech===job){activeSpeech=null;clearSpeaking();speechStop.hidden=true;}
+  try{job.source?.disconnect()}catch{}
+  try{meter?.disconnect()}catch{}
+ }
 }
 function resetVad(){pre=[];clip=[];active=false;quiet=0;total=0;voiced=0}
 async function talk(raw,{fromMic=false}={}){
  const t=raw.trim();if(!t||turnBusy||(!fromMic&&asrBusy))return;
- const session=sequence;turnBusy=true;submit.disabled=true;resetVad();
- starter.hidden=true;add('あなた',t,fromMic?'音声':'文字');const entry=add('こぴぺたん','…');let answer='';
+ const session=sequence,turnAvatar=selectedAvatar(),turnEpoch=avatarEpoch;
+ turnBusy=true;submit.disabled=true;resetVad();
+ const speaker=turnAvatar==='round'?'こぴぺたん':profiles[turnAvatar].label;
+ starter.hidden=true;add('あなた',t,fromMic?'音声':'文字');const entry=add(speaker,'…');let answer='';
  setNote(readyLlm?'返事を考えています…':'初回：会話モデルをダウンロード中…','paused');
  try{
-   answer=(await call('chat',{messages:[...memory,{role:'user',content:t}]})).trim();
-   readyLlm=true;setEntry(entry,answer);latest.textContent=answer;
+   answer=(await call('chat',{profileId:turnAvatar,messages:[...memory,{role:'user',content:t}]})).trim();
+   readyLlm=true;setEntry(entry,answer);latest.textContent=answer;$('#latestSpeaker').textContent=speaker;
    memory=[...memory,{role:'user',content:t},{role:'assistant',content:answer}].slice(-8);
    const q=t+' '+answer;
-   window.voxelMotion?.(/手を振|自己紹介|こんにちは|こんばんは|おはよ|はじめまして|またね|ばいばい|\bhello\b/i.test(q)?'wave':/ありがとう|やった|おめでとう|うれし|嬉し|🎉/.test(q)?'happy':/ごめん|すみません|悲し|残念|心配|疲れ/.test(q)?'soft':/[？?]/.test(answer)?'tilt':'nod');
-   if((!fromMic||session===sequence)&&voiceOn.checked){try{await speak(answer,voice.value,fromMic?session:undefined)}catch(e){console.warn(e);setNote('文字の返事は表示しました。音声合成はできませんでした。');return}}
+   if(turnEpoch===avatarEpoch)window.voxelMotion?.(/手を振|自己紹介|こんにちは|こんばんは|おはよ|はじめまして|またね|ばいばい|\bhello\b/i.test(q)?'wave':/ありがとう|やった|おめでとう|うれし|嬉し|🎉/.test(q)?'happy':/ごめん|すみません|悲し|残念|心配|疲れ/.test(q)?'soft':/[？?]/.test(answer)?'tilt':'nod');
+   if(turnEpoch===avatarEpoch&&(!fromMic||session===sequence)&&voiceOn.checked){
+    try{if(await speak(answer,voice.value,fromMic?session:undefined)==='user')return;}
+    catch(e){console.warn(e);setNote('文字の返事は表示しました。音声合成はできませんでした。');return}
+   }
    setNote(live?'マイク待機中。話しかけてください。':'文字だけでも会話できます。');
  }catch(e){console.warn(e);setEntry(entry,'返事を生成できませんでした。');if(!fromMic&&!words.value)words.value=t;setNote('会話モデルの取得・実行に失敗しました。通信とブラウザのWASM対応を確認してください。');}
  finally{turnBusy=false;submit.disabled=false;if(live)syncMic('ready');dropUntil=performance.now()+350;resetVad();}
@@ -149,7 +236,7 @@ function onSamples({data}){
 }
 function stopMic(){sequence++;live=false;stream?.getTracks().forEach(t=>t.stop());stream=null;for(const x of micGraph??[])try{x.disconnect()}catch{}micGraph=null;setNote('マイクをオフにしました。文字で会話できます。');syncMic('off');resetVad();}
 mic.onclick=async()=>{
- if(live||micState==='starting'){stopMic();try{currentAudio?.stop()}catch{}return;}
+ if(live||micState==='starting'){stopMic();if(activeSpeech?.token!==undefined)cancelSpeech('mic-off');return;}
  const token=++sequence;syncMic('starting');setNote('マイクと音声モデルを準備しています…');let acquired;
  try{
   const c=await audioContext();acquired=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(token!==sequence){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;
@@ -178,4 +265,4 @@ for(const el of document.querySelectorAll('[data-prompt]'))el.onclick=()=>{
  words.value=el.dataset.prompt;
  form.requestSubmit();
 };
-window.addEventListener('pagehide',()=>{if(stream||micState==='starting')stopMic()});
+window.addEventListener('pagehide',()=>{cancelSpeech('page');if(stream||micState==='starting')stopMic()});

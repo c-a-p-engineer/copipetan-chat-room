@@ -21,12 +21,12 @@ export function savePreset(storage,value){
 }
 export function posterFor(id,view,base){
  return ['blonde','heavy','round'].includes(id)&&['face','full'].includes(view)
-   ? './views/'+id+'-'+view+'.webp?v=7'
+   ? './views/'+id+'-'+view+'.webp?v='+(id==='heavy'?8:7)
    : base;
 }
 const settings={
  human:{faceY:.91,faceH:.255,faceW:.33,upperY:.71,upperH:.65,upperW:.60,angle:.10},
- heavy:{faceY:.81,faceH:.40,faceW:.47,upperY:.66,upperH:.77,upperW:.89,angle:.34},
+ heavy:{faceY:.87,faceH:.27,faceW:.42,upperY:.70,upperH:.65,upperW:.88,angle:.34},
  round:{faceY:.68,faceH:.43,faceW:.64,upperY:.61,upperH:.86,upperW:.99,angle:.48}
 };
 function tuple(v){return [v.x,v.y,v.z];}

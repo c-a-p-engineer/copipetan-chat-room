@@ -131,3 +131,15 @@ dialog::backdrop{background:#100a18b0}
 .compact-view .camera-presets button{min-height:29px;padding:3px 6px}
 .compact-view .speech{grid-row:1;grid-column:2}
 .compact-view .stage{grid-row:1;grid-column:1}
+
+.compose-status{display:flex;align-items:center;gap:6px;min-width:0}
+.compose-status .status{flex:1;min-width:0}
+.speech-stop{min-height:38px;max-width:148px;flex:none;padding:4px 8px;margin:0 0 4px;font-size:.72rem;font-weight:750;line-height:1.15;color:#ffdfef;background:#52283f;border-color:#c376a0;white-space:nowrap}
+.speech-stop:hover{background:#69334f}
+.speech-stop span{font-size:.69rem}
+.motion-test{margin:0;padding:5px 8px 8px;border:1px solid var(--line);border-radius:11px;min-width:0}
+.motion-test legend{padding:0 5px;color:var(--text);font-size:.83rem;font-weight:680}
+.motion-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.motion-buttons button{min-height:43px;padding:4px 5px;font-size:.74rem;white-space:nowrap}
+.motion-test .setting-note{margin:6px 2px 0;line-height:1.35}
+.compact-view .speech-stop{min-height:31px;margin-bottom:3px}

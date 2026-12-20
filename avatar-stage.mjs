@@ -1,10 +1,10 @@
-import {profiles,selectedAvatar,selectAvatar,listenAvatar} from './avatars.mjs?v=6';
-import {bindAvatar} from './avatar-motion.mjs?v=6';
-import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=7';
+import {profiles,selectedAvatar,selectAvatar,listenAvatar} from './avatars.mjs?v=8';
+import {bindAvatar} from './avatar-motion.mjs?v=8';
+import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=8';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), status=$('stageStatus'), badge=$('avatarLabel'), poster=$('poster');
-const placeholder=$('avatarPlaceholder'), selection=$('avatar'), wave=$('wave');
+const placeholder=$('avatarPlaceholder'), selection=$('avatar');
 let serial=0,posterSerial=0,active,enginePromise,currentEngine,mode='loading',photoResult='loading';
 let storage;
 try{storage=window.localStorage}catch{}
@@ -16,7 +16,7 @@ function syncCameraControls(){
  for(const button of cameraButtons)button.setAttribute('aria-pressed',String(button.dataset.view===view));
 }
 function describe(){
- const name=view==='full'&&selectedAvatar()==='heavy'?'全体（胸像）':cameraPresets[view].label;
+ const name=cameraPresets[view].label;
  if(mode==='3d'){status.textContent='3D · ドラッグで回転';return;}
  if(mode==='loading'){status.textContent='3Dを読み込み中';return;}
  if(photoResult==='error'){status.textContent='モデル画像を表示できません';return;}
@@ -128,6 +128,7 @@ function load(engine,id,profile){
 function detach(){
  if(active){active.container.removeFromParent();active=null;}
  window.voxelMotion=undefined;
+ window.dispatchEvent(new Event('mascot-motion-state'));
  const canvas=stage.querySelector('canvas');
  if(canvas)canvas.hidden=true;
 }
@@ -135,12 +136,11 @@ async function showAvatar(id){
  const p=profiles[id],token=++serial;
  detach(); badge.textContent=p.label;stage.setAttribute('aria-label',p.label+'の表示');
  selection.value=id;
- wave.textContent='手を振る';
  mode='loading';poster.hidden=true;
  showPoster(p,id,token);
  const fullButton=$('fullView');
- fullButton.title=id==='heavy'?'グリットは制作済みの胸像全体を表示':'モデルの全身を表示';
- fullButton.setAttribute('aria-label',id==='heavy'?'全身（グリットの胸像全体）':'全身');
+ fullButton.title='モデルの全身を表示';
+ fullButton.setAttribute('aria-label','全身');
  try{
    enginePromise??=boot();
    const engine=await enginePromise;
@@ -151,6 +151,7 @@ async function showAvatar(id){
    active=model;currentEngine=engine;engine.scene.add(model.container);setCamera(engine,model,view,true);
    engine.r.domElement.hidden=false;poster.hidden=true;placeholder.hidden=true;
    window.voxelMotion=t=>{if(active===model)model.motion.play(t);};
+   window.dispatchEvent(new Event('mascot-motion-state'));
    mode='3d';describe();
  }catch(e){
    if(token!==serial)return;

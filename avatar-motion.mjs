@@ -46,6 +46,8 @@ export function bindAvatar(T,glb,container,kind){
  const foreRest=fore?.quaternion.clone(),armRest=arm?.quaternion.clone();
  const headRest=head?.quaternion.clone(),jawRest=jaw?.quaternion.clone();
  const rigMouth=channels(root,['aa','A','vrc.v_aa','mouthOpen','Mouth_A','Fcl_MTH_A']);
+ const smile=channels(root,['happy','joy','smile','mouthSmile','Fcl_MTH_Joy','Fcl_ALL_Joy']);
+ const smileSides=[...channels(root,['mouthSmileLeft','smileLeft']),...channels(root,['mouthSmileRight','smileRight'])];
  const blinkAll=channels(root,['blink','eyeBlink']);
  const blinkLeft=channels(root,['blinkLeft','eyeBlinkLeft','Fcl_EYE_Close_L']);
  const blinkRight=channels(root,['blinkRight','eyeBlinkRight','Fcl_EYE_Close_R']);
@@ -99,10 +101,14 @@ export function bindAvatar(T,glb,container,kind){
    if(fore&&foreRest&&(!usingWaveClip||elapsed>2))fore.quaternion.copy(foreRest).multiply(quat.setFromAxisAngle(foreAxis,.10*p.wave*Math.sin(elapsed*13)*m));
    if(jaw&&jawRest)jaw.quaternion.copy(jawRest).multiply(quat.setFromAxisAngle(axisX,(speaking?mouth:0)*.082));
    setChannels(rigMouth,speaking?mouth*.92:0);
-   const blink=Math.max(0,1-Math.abs((now%blinkPeriod)-3880)/110);
+   const joy=mode==='happy'?clamp((1-p.eye)*1.75):0;
+   setChannels(smile,joy*.88);setChannels(smileSides,joy*.88);
+   // A small head tilt also conveys delight on rigid models without morphs.
+   if(joy>0&&head&&headRest&&(head.isBone||!human))head.quaternion.multiply(quat.setFromAxisAngle(axisZ,-joy*.092*m));
+   const blink=Math.max(joy*((smile.length||smileSides.length) ? .10 : .31),Math.max(0,1-Math.abs((now%blinkPeriod)-3880)/110));
    if(blinkAll.length)setChannels(blinkAll,blink);
    else{setChannels(blinkLeft,blink);setChannels(blinkRight,blink);}
-   for(const [material,baseline] of visors)material.emissiveIntensity=baseline*(1+(speaking?mouth*.70:0));
+   for(const [material,baseline] of visors)material.emissiveIntensity=baseline*(1+(speaking?mouth*.70:0)+joy*.52);
   }
  };
 }

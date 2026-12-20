@@ -1,21 +1,106 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>こぴぺたん会話室</title><style>
-*{box-sizing:border-box}body{margin:0;background:#171528;color:#fcf1f7;font:16px/1.5 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:clamp(16px,4vw,48px)}header p,.hint{color:#ccbfdf;margin:.25rem 0 .85rem}h1{font-size:clamp(26px,5vw,48px);margin:.35em 0 .15em;letter-spacing:-.045em}header span{background:#8ce4ce;color:#1d3333;padding:5px 9px;letter-spacing:.11em;font:bold 12px monospace}.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:22px}.card{background:#221e39;border:1px solid #52466e;border-radius:18px;overflow:hidden}.stage{position:relative;min-height:410px;background:radial-gradient(ellipse,#443761,#24203c 72%)}.stage canvas,.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.stage img{display:block}.stage canvas{touch-action:pan-y}.tag{position:absolute;left:12px;bottom:12px;pointer-events:none;font:11px monospace;color:#eadeff;background:#191229d6;padding:6px 9px;border-radius:9px}.side{padding:18px;display:flex;flex-direction:column;gap:11px}.side h2{margin:0}button,input,select{font:inherit;border-radius:10px;border:1px solid #776793;padding:9px 10px;background:#302848;color:inherit}button,a{cursor:pointer}button:disabled{opacity:.55;cursor:default}.accent{background:#90e7cf;color:#20262a;font-weight:700;border-color:#90e7cf}.log{height:184px;overflow:auto;background:#19162b;border-radius:12px;padding:10px 12px;margin:0}.log p{margin:4px 0 9px}.log b{color:#f3a4c5}form{display:flex;gap:8px}input{width:100%;min-width:0}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.row select{flex:1;min-width:100px}a{color:#a7e8d8}.hint{font-size:.82rem}.foot{margin:12px 2px;color:#ccbfdf;font-size:.85rem}@media(max-width:720px){.layout{grid-template-columns:1fr}.stage{min-height:330px}.log{height:150px}}
-.audio-row{align-items:center;gap:.65rem}.audio-switch{display:inline-flex;align-items:center;gap:.50rem;position:relative;cursor:pointer;min-height:44px}.audio-switch input{position:absolute;inset:0;opacity:0;cursor:pointer}.audio-track{display:inline-flex;align-items:center;width:46px;height:26px;padding:3px;border:1px solid #a797bd;border-radius:18px;background:#453b59;transition:background .18s}.audio-track:before{content:'';width:18px;height:18px;border-radius:50%;background:#f5dced;transition:transform .18s}.audio-switch input:checked+.audio-track{background:#298377}.audio-switch input:checked+.audio-track:before{transform:translateX(19px);background:#fff}.audio-switch input:focus-visible+.audio-track{outline:2px solid #a1edd8;outline-offset:3px}</style><main><header><span>MASCOT ROOM / 04</span><h1>こぴぺたん会話室</h1><p>丸いヘルメットとLEDの目を持つ、ちいさな卓上マスコットロボ。</p></header><div class="layout"><section class="card stage" id="stage" aria-label="こぴぺたんの3Dビュー"><img id="poster" src="./chibi-angle.png?v=3" alt="卓上マスコットロボの斜め画像"><span class="tag" id="stageStatus">3Dを読み込み中</span></section>
-<section class="card side"><h2>話しかける</h2><div id="log" class="log" role="log" aria-live="polite"><p><b>こぴぺたん</b>　こんにちは。文字でも、マイクでも話しかけてね。</p></div><form id="talk"><input id="words" aria-label="メッセージ" autocomplete="off" maxlength="140" placeholder="メッセージを入力"><button class="accent">送る</button></form><div class="row audio-row"><label class="audio-switch"><input type="checkbox" id="voiceOn" role="switch" aria-label="返事の音声" checked><span class="audio-track" aria-hidden="true"></span><span>音声 <strong id="voiceState">オン</strong></span></label><select id="voices" aria-label="読み上げ音声"><option value="mio">chibi · mio</option><option value="yamato">chibi · yamato</option></select></div><div class="row"><button type="button" id="mic">🎙 ハンズフリー開始</button><button type="button" id="wave">手を振る</button></div><div class="row"><button type="button" data-prompt="自己紹介して">自己紹介</button><button type="button" data-prompt="おつかれ！">おつかれ</button><a href="./Chibi-Copipetan.glb?v=3" download="Mascot-Robot.glb">GLBを保存</a></div><p class="hint" id="note">chibiで会話します。最初の応答まで、モデルのダウンロード時間がかかります。</p></section></div><p class="foot">3Dモデルはドラッグで回転。文字チャットとハンズフリー会話に対応。音声認識・会話・読み上げはブラウザ内で処理します。モデルは初回に外部から取得し、声で返している間はマイク入力を処理しません。</p></main>
-<script type="module" src="./chat.mjs?v=4"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script><script type="module">
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<title>こぴぺたん会話室</title>
+<link rel="stylesheet" href="./room.css?v=5">
+</head>
+<body>
+<main class="room" aria-labelledby="roomName">
+  <header class="room-head">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h1 id="roomName">こぴぺたん会話室</h1>
+    </div>
+    <div class="head-actions">
+      <label class="audio-switch">
+        <input type="checkbox" id="voiceOn" role="switch" aria-label="返事の音声" checked>
+        <span class="audio-track" aria-hidden="true"></span>
+        <span class="voice-label">音声 <strong id="voiceState">オン</strong></span>
+      </label>
+      <button class="icon-button" id="openSettings" type="button" aria-label="会話室の設定" title="会話室の設定" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.4" fill="var(--surface)"/><circle cx="15" cy="17" r="2.4" fill="var(--surface)"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="conversation" aria-label="こぴぺたんとの会話">
+    <div class="presence">
+      <div class="stage" id="stage" aria-label="こぴぺたんの3Dビュー">
+        <img id="poster" src="./chibi-angle.png?v=3" alt="卓上マスコットロボの斜め画像">
+        <span class="stage-status" id="stageStatus">3Dを読み込み中</span>
+      </div>
+      <div class="speech" aria-label="こぴぺたんの最新の返事">
+        <span class="speaker"><span aria-hidden="true"></span>こぴぺたん</span>
+        <p id="latest">こんにちは。文字でも、マイクでも話しかけてね。</p>
+      </div>
+    </div>
+
+    <div class="transcript">
+      <div class="transcript-head">
+        <h2 id="historyTitle">会話の履歴</h2>
+        <button type="button" class="jump" id="jumpLatest" hidden>最新へ ↓</button>
+      </div>
+      <div id="log" class="log" role="log" aria-live="polite" aria-labelledby="historyTitle" tabindex="0">
+        <p class="message robot"><b class="sender">こぴぺたん</b><span class="body">こんにちは。文字でも、マイクでも話しかけてね。</span></p>
+      </div>
+      <div class="starter" id="starter" aria-label="話しかける例">
+        <button type="button" data-prompt="自己紹介して">自己紹介して</button>
+        <button type="button" data-prompt="おつかれ！">おつかれ！</button>
+      </div>
+    </div>
+
+    <div class="compose">
+      <p class="status" id="note" role="status" aria-live="polite">文字かマイクで話しかけてね。</p>
+      <form id="talk">
+        <button type="button" id="mic" data-state="off" aria-pressed="false" aria-label="マイクを開始" aria-describedby="note">
+          <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg>
+          <svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+          <span id="micLabel">マイク</span>
+        </button>
+        <input id="words" type="text" aria-label="メッセージ" autocomplete="off" enterkeyhint="send" maxlength="140" placeholder="メッセージを入力">
+        <button class="send" type="submit" aria-label="メッセージを送る">
+          <span>送る</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <div class="settings-inner">
+      <div class="settings-head">
+        <h2 id="settingsTitle">会話室の設定</h2>
+        <form method="dialog"><button type="submit" class="icon-button" aria-label="設定を閉じる" autofocus>✕</button></form>
+      </div>
+      <label class="setting-field" for="voices">読み上げ音声</label>
+      <select id="voices"><option value="mio">chibi · mio</option><option value="yamato">chibi · yamato</option></select>
+      <div class="setting-actions">
+        <button type="button" id="wave">手を振る</button>
+        <a href="./Chibi-Copipetan.glb?v=3" download="Mascot-Robot.glb">3Dモデルを保存</a>
+      </div>
+      <p class="about">最初の会話・音声入力・読み上げではモデルをダウンロードします。会話や音声はブラウザ内で処理し、履歴はページを開いている間だけ残ります。返事を読み上げている間はマイクが一時停止します。</p>
+    </div>
+  </dialog>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
+<script type="module" src="./chat.mjs?v=5"></script>
+<script type="module">
 const status=document.querySelector('#stageStatus');
 try{
 const T=await import('three'),{GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'),{OrbitControls}=await import('three/addons/controls/OrbitControls.js');
-const stage=document.querySelector('#stage'),r=new T.WebGLRenderer({alpha:true,antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.setClearColor(0,0);stage.insertBefore(r.domElement,status);
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,100);cam.position.set(3.1,2.35,5.9);const controls=new OrbitControls(cam,r.domElement);controls.target.set(0,1.36,0);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=3.4;controls.maxDistance=11;controls.update();
+const stage=document.querySelector('#stage'),r=new T.WebGLRenderer({alpha:true,antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.setClearColor(0,0);stage.insertBefore(r.domElement,status);r.domElement.setAttribute('aria-hidden','true');
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.05,100);cam.position.set(3.1,2.35,5.9);const controls=new OrbitControls(cam,r.domElement);controls.target.set(0,1.36,0);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=3.4;controls.maxDistance=11;controls.update();
 scene.add(new T.HemisphereLight(0xfff1e5,0x8a7dd0,2.5));const sun=new T.DirectionalLight(0xffe5c8,2);sun.position.set(-3,6,4);scene.add(sun);
 const glb=await new GLTFLoader().loadAsync('./Chibi-Copipetan.glb?v=3');scene.add(glb.scene);
 const {bindMascot}=await import('./mascot-motion.mjs?v=4');
 const mascot=bindMascot(T,glb.scene);
 window.voxelMotion=t=>mascot.play(t);
-document.querySelector('#poster').style.display='none';status.textContent='3D / ドラッグで回転';
+document.querySelector('#poster').style.display='none';status.textContent='3D · ドラッグで回転';
 const resize=()=>{const a=stage.getBoundingClientRect();if(a.height>0){r.setSize(a.width,a.height,false);cam.aspect=a.width/a.height;cam.updateProjectionMatrix()}};new ResizeObserver(resize).observe(stage);resize();
 function frame(now){controls.update();mascot.frame(now,window.mascotMouthLevel?.()??0,!!window.voxelSpeaking);r.render(scene,cam);requestAnimationFrame(frame)}requestAnimationFrame(frame);
-}catch{status.textContent='画像表示 / 3Dを読み込めませんでした'}
+}catch{status.textContent='静止画表示 · 3Dを利用できません'}
 </script>
+</body>
+</html>

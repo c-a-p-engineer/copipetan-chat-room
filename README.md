@@ -1,8 +1,10 @@
 # こぴぺたん会話室
 
-[ブラウザで会話室を開く](https://c-a-p-engineer.github.io/copipetan-chat-room/)
+[会話室を開く](https://c-a-p-engineer.github.io/copipetan-chat-room/) · [公開ページの使用技術・ライセンス](https://c-a-p-engineer.github.io/copipetan-chat-room/about.html) · [素材の出典](./LICENSE-ASSET.md)
 
 3Dキャラクターを見ながら、文字や声で話せる会話室です。APIキーは不要です。
+
+**目次：** [キャラクター](#キャラクター) · [操作](#操作) · [仕組み](#仕組み) · [使用技術とライセンス](#使用技術とライセンス) · [開発](#動作環境と開発)
 
 ## キャラクター
 
@@ -40,8 +42,34 @@
 - マスコットロボは、頭部や腕などの部品を動かします。話しているときはバイザー内の口、待機中は目の表現が変わります。
 - グリットは、首・肩・腕の部品と、バイザー下の可動式の顎を使います。腰から下にも装甲、膝関節、足があり、全身の画角で見られます。
 
+## 使用技術とライセンス
+
+| 技術・素材 | 用途 | ライセンス・出典 |
+| --- | --- | --- |
+| Three.js 0.176.0 | 3D表示・カメラ操作 | [MIT](https://github.com/mrdoob/three.js/blob/r176/LICENSE) |
+| chibi-runtime 0.1.0 | ブラウザ内でAIを動かす | [Apache-2.0](https://github.com/simulacra-inc/chibi-runtime/blob/main/LICENSE) |
+| chibi-llm | 返事の生成・仕草の判定 | [Apache-2.0](https://github.com/simulacra-inc/chibi-llm/blob/main/LICENSE) |
+| chibi-asr | 音声入力の文字起こし | [Apache-2.0](https://github.com/simulacra-inc/chibi-asr/blob/main/LICENSE) |
+| chibi-tts | 返事の読み上げ | [Apache-2.0](https://github.com/simulacra-inc/chibi-tts/blob/main/LICENSE) |
+| chibi-yomi | 読み上げ用の読み・アクセント | [Apache-2.0](https://github.com/simulacra-inc/chibi-yomi/blob/main/LICENSE) |
+| ルビィの素体 | pixiv・VRoid Studio β版 Victoria Rubin | [CC0（素体）](https://vroid.pixiv.help/hc/ja/articles/360014900233) · [改変内容](./LICENSE-ASSET.md) |
+| 会話室の独自コード・独自素材 | アプリ本体・オリジナルモデル等 | 別途の再利用ライセンスは未指定 |
+
+上の依存ライブラリや素体に付く条件は、このリポジトリ全体に適用されるものではありません。
+
 ## 動作環境と開発
 
 - 文字と音声の処理には WebAssembly SIMD が必要です。マイクを使うには HTTPS または localhost で開き、ブラウザのマイク利用を許可してください。
 - ローカルで試す場合は、リポジトリ直下で `python3 -m http.server 8080` を起動し、`http://localhost:8080` を開きます。公開版は GitHub Pages の `master` ブランチ直下を配信します。
-- 使用ライブラリ：[Three.js](https://github.com/mrdoob/three.js)（MIT）、[chibi-runtime と chibi モデル](https://github.com/simulacra-inc/chibi-runtime)（Apache-2.0）。
+- アプリは静的HTML・CSS・JavaScriptで動き、ビルドやAPIキーは不要です。ライブラリはCDNから、AIモデルは配布元から取得します。
+
+### 主なファイル
+
+| ファイル | 役割 |
+| --- | --- |
+| [`index.html`](./index.html)・[`room.css`](./room.css) | 会話画面と画面レイアウト |
+| [`chat.mjs`](./chat.mjs)・[`mic.worklet.mjs`](./mic.worklet.mjs) | 入力、履歴、音声制御 |
+| [`engine.worker.mjs`](./engine.worker.mjs) | ブラウザ内の会話、感情に合う仕草の分類、音声処理 |
+| [`avatar-stage.mjs`](./avatar-stage.mjs)・[`avatar-motion.mjs`](./avatar-motion.mjs) | モデル表示、カメラ、口パク、仕草 |
+| [`conversation-motion.mjs`](./conversation-motion.mjs) | モーションの選択肢と簡易判定 |
+| [`about.html`](./about.html)・[`LICENSE-ASSET.md`](./LICENSE-ASSET.md) | 公開用の説明、素材の出典 |

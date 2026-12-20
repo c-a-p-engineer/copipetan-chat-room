@@ -143,3 +143,8 @@ dialog::backdrop{background:#100a18b0}
 .motion-buttons button{min-height:43px;padding:4px 5px;font-size:.74rem;white-space:nowrap}
 .motion-test .setting-note{margin:6px 2px 0;line-height:1.35}
 .compact-view .speech-stop{min-height:31px;margin-bottom:3px}
+
+/* Compact public project entry; keep it outside the chat transcript. */
+.room-info{min-height:44px;min-width:40px;display:inline-grid;place-items:center;padding:0 4px;font-size:.75rem;white-space:nowrap}
+.room-info,.github-info{color:var(--mint);text-underline-offset:.22em}
+.room-info:focus-visible,.github-info:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:6px}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="こぴぺたん会話室の使用技術・ライセンス・キャラクターの出典。">
+<title>この会話室について | こぴぺたん会話室</title>
+<style>
+:root{color-scheme:dark;background:#110f21;color:#faf3f8;font:16px/1.65 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:clamp(16px,4vw,36px)}main{max-width:720px;margin:auto}
+a{color:#a3efdb;text-underline-offset:.23em}a:focus-visible{outline:2px solid #a3efdb;outline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px}nav a{display:inline-flex;align-items:center;min-height:44px}
+header{margin:1.1rem 0 1.6rem}h1{font-size:clamp(1.55rem,6vw,2.25rem);line-height:1.25;margin:.45rem 0}
+h2{font-size:1.22rem;margin:0 0 .65rem}p,ul{margin:.6rem 0}ul{padding-left:1.2rem}li+li{margin-top:.45rem}
+section{background:#211b33;border:1px solid #56486a;border-radius:16px;padding:clamp(14px,4vw,24px);margin:1rem 0}
+dl{margin:0}dt{font-weight:650;margin-top:.7rem}dd{margin:0;color:#ded2e8}
+.license-note{border-left:3px solid #fac1dc;padding-left:.75rem}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="会話室とソースコードへのリンク"><a href="./">← 会話室に戻る</a><a href="https://github.com/c-a-p-engineer/copipetan-chat-room">GitHubでソースを見る ↗</a><a href="https://github.com/c-a-p-engineer/copipetan-chat-room#readme">README ↗</a></nav>
+<header><h1>この会話室について</h1><p>3Dキャラクターと、文字やマイクで話せるブラウザアプリです。会話の流れに合わせて表情や仕草が変わります。</p></header>
+<section aria-labelledby="tech"><h2 id="tech">使用技術とライセンス</h2>
+<p>HTML・CSS・JavaScriptで作り、GitHub Pagesで配信しています。</p>
+<dl><dt>Three.js 0.176.0</dt><dd>3D表示・カメラ操作 · <a href="https://github.com/mrdoob/three.js/blob/r176/LICENSE" aria-label="Three.js 0.176.0 のライセンス：MIT">MIT</a></dd>
+<dt>chibi-runtime 0.1.0</dt><dd>ブラウザ内でAIを動かす · <a href="https://github.com/simulacra-inc/chibi-runtime/blob/main/LICENSE" aria-label="chibi-runtime 0.1.0 のライセンス：Apache-2.0">Apache-2.0</a></dd>
+<dt>chibi-llm</dt><dd>返事の生成・仕草の判定 · <a href="https://github.com/simulacra-inc/chibi-llm/blob/main/LICENSE" aria-label="chibi-llm のライセンス：Apache-2.0">Apache-2.0</a></dd>
+<dt>chibi-asr</dt><dd>音声入力の文字起こし · <a href="https://github.com/simulacra-inc/chibi-asr/blob/main/LICENSE" aria-label="chibi-asr のライセンス：Apache-2.0">Apache-2.0</a></dd>
+<dt>chibi-tts</dt><dd>返事の読み上げ · <a href="https://github.com/simulacra-inc/chibi-tts/blob/main/LICENSE" aria-label="chibi-tts のライセンス：Apache-2.0">Apache-2.0</a></dd>
+<dt>chibi-yomi</dt><dd>読み上げ用の読み・アクセント · <a href="https://github.com/simulacra-inc/chibi-yomi/blob/main/LICENSE" aria-label="chibi-yomi のライセンス：Apache-2.0">Apache-2.0</a></dd></dl>
+</section>
+<section aria-labelledby="credits"><h2 id="credits">キャラクター素材</h2>
+<ul><li><strong>ルビィ</strong>：pixivのVRoid Studio β版サンプル「Victoria Rubin」を改変。<a href="https://vroid.pixiv.help/hc/ja/articles/360014900233">素体のCC0表記</a> · <a href="https://github.com/c-a-p-engineer/copipetan-chat-room/blob/master/LICENSE-ASSET.md">出典と変更点</a></li>
+<li><strong>マスコットロボ・グリット</strong>：会話室用のオリジナルモデル。</li></ul>
+<p class="license-note">会話室の独自コードとオリジナル素材には、別途の再利用ライセンスを設定していません。上の条件は、それぞれの依存ライブラリ・モデル・素体に適用されます。</p>
+</section>
+<section aria-labelledby="privacy"><h2 id="privacy">通信と保存</h2>
+<p>会話・文字起こし・読み上げはブラウザ内で処理します。入力した文章や録音を会話用のサーバーに送る仕組みはありません。ライブラリとAIモデルの取得には、初回やキャッシュがないときに外部通信が発生します。</p>
+<p>会話履歴はページを離れると消えます。音声・アバター・画角などの設定は使っているブラウザに保存されます。3D非対応環境では静止画になります。</p>
+</section>
+</main>
+</body>
+</html>

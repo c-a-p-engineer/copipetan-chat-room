@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
-<link rel="stylesheet" href="./room.css?v=8">
+<link rel="stylesheet" href="./room.css?v=10">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -15,6 +15,7 @@
       <h1 id="roomName">こぴぺたん会話室</h1>
     </div>
     <div class="head-actions">
+      <a class="room-info" href="./about.html" target="_blank" rel="noopener" aria-label="この会話室について：使用技術・ライセンス・GitHub">概要</a>
       <label class="audio-switch">
         <input type="checkbox" id="voiceOn" role="switch" aria-label="返事の音声" checked>
         <span class="audio-track" aria-hidden="true"></span>
@@ -104,6 +105,7 @@
         </div>
         <p class="setting-note" id="motionHint" role="status">静止画または3D読み込み中は、動作テストを利用できません。</p>
       </fieldset>
+      <p class="about"><a class="github-info" href="https://github.com/c-a-p-engineer/copipetan-chat-room" target="_blank" rel="noopener">GitHub・ソースコード</a> · <a class="github-info" href="./about.html" target="_blank" rel="noopener">使用技術・ライセンス</a></p>
       <p class="about">最初の会話・音声入力・読み上げではモデルをダウンロードします。会話や音声はブラウザ内で処理し、履歴はページを開いている間だけ残ります。返事を読み上げている間はマイクが一時停止します。</p>
     </div>
   </dialog>

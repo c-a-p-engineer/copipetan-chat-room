@@ -1,5 +1,5 @@
 import {profiles,selectedAvatar,selectAvatar,listenAvatar} from './avatars.mjs?v=8';
-import {bindAvatar} from './avatar-motion.mjs?v=8';
+import {bindAvatar} from './avatar-motion.mjs?v=9';
 import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=8';
 
 const $=id=>document.getElementById(id);

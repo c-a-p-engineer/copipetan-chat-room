@@ -2,14 +2,15 @@
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const ease=(v)=>{v=clamp(v);return v*v*(3-2*v)};
 export function poseFor(g,t){
- const duration={wave:1.55,happy:1.05,tilt:1.3,soft:1.12,nod:0.82,think:1.6}[g]??.8;
+ const duration={wave:1.55,happy:1.05,tilt:1.55,soft:1.85,nod:0.82,think:2.0,surprise:1.25}[g]??.8;
  if(t<0||t>=duration)return {wave:0,nod:0,roll:0,hop:0,eye:1,wide:1};
  const w=ease(t/.26)*ease((duration-t)/.29);
  const p={wave:0,nod:0,roll:0,hop:0,eye:1,wide:1};
  if(g==='wave'){p.wave=w*(1.92+.32*Math.sin(18*t));p.roll=-.085*w;p.eye=1-.16*w;}
  if(g==='happy'){p.hop=.15*w*Math.abs(Math.sin(7*t));p.eye=1-.50*w;p.wide=1+.12*w;}
- if(g==='tilt'||g==='think'){p.roll=.13*w;p.eye=1-.12*w;p.wide=1+.10*w;}
- if(g==='soft'){p.nod=.12*w;p.eye=1-.38*w;}
+ if(g==='tilt'||g==='think'){p.roll=(g==='think'?.051:.13)*w;p.eye=1-.12*w;p.wide=1+.10*w;}
+ if(g==='soft'){p.nod=.17*w;p.roll=.045*w;p.eye=1-.29*w;}
+ if(g==='surprise'){p.nod=-.17*w;p.hop=.045*w;p.eye=1+.14*w;p.wide=1+.10*w;}
  if(g==='nod'){p.nod=.12*w*Math.sin(11*t);}
  return p;
 }

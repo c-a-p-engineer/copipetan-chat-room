@@ -1,4 +1,4 @@
-import {bindMascot,poseFor} from './mascot-motion.mjs?v=4';
+import {bindMascot,poseFor} from './mascot-motion.mjs?v=9';
 
 const norm=name=>String(name).toLowerCase().replace(/[^a-z0-9]/g,'');
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
@@ -102,13 +102,15 @@ export function bindAvatar(T,glb,container,kind){
    if(jaw&&jawRest)jaw.quaternion.copy(jawRest).multiply(quat.setFromAxisAngle(axisX,(speaking?mouth:0)*.082));
    setChannels(rigMouth,speaking?mouth*.92:0);
    const joy=mode==='happy'?clamp((1-p.eye)*1.75):0;
+   const concern=mode==='soft'?clamp((1-p.eye)*1.5):0;
+   const surprise=mode==='surprise'?clamp((p.eye-1)*4):0;
    setChannels(smile,joy*.88);setChannels(smileSides,joy*.88);
    // A small head tilt also conveys delight on rigid models without morphs.
    if(joy>0&&head&&headRest&&(head.isBone||!human))head.quaternion.multiply(quat.setFromAxisAngle(axisZ,-joy*.092*m));
-   const blink=Math.max(joy*((smile.length||smileSides.length) ? .10 : .31),Math.max(0,1-Math.abs((now%blinkPeriod)-3880)/110));
+   const blink=Math.max(concern*.33,joy*((smile.length||smileSides.length) ? .10 : .31),Math.max(0,1-Math.abs((now%blinkPeriod)-3880)/110));
    if(blinkAll.length)setChannels(blinkAll,blink);
    else{setChannels(blinkLeft,blink);setChannels(blinkRight,blink);}
-   for(const [material,baseline] of visors)material.emissiveIntensity=baseline*(1+(speaking?mouth*.70:0)+joy*.52);
+   for(const [material,baseline] of visors)material.emissiveIntensity=baseline*(1+(speaking?mouth*.70:0)+joy*.52+surprise*.43-concern*.24);
   }
  };
 }

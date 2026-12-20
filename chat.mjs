@@ -1,3 +1,4 @@
+import {fallbackReaction, parseReaction} from './conversation-motion.mjs?v=9';
 import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles} from './avatars.mjs?v=8';
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), form=$('#talk'), submit=form.querySelector('button[type=submit]'), micLabel=$('#micLabel'), latest=$('#latest');
 const voiceOn=$('#voiceOn'), voiceState=$('#voiceState'), starter=$('#starter'), jump=$('#jumpLatest'), settings=$('#settings'), speechStop=$('#speechStop');
@@ -124,7 +125,7 @@ voiceOn.onchange=()=>{
 const Audio=window.AudioContext||window.webkitAudioContext;
 function getWorker(lane){
  if(lane.worker)return lane.worker;
- const worker=new Worker(new URL('./engine.worker.mjs?v=8',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./engine.worker.mjs?v=9',import.meta.url),{type:'module'});
  lane.worker=worker;
  worker.onmessage=({data:{id,result,error}})=>{
   const p=lane.pending.get(id);if(!p)return;
@@ -157,7 +158,7 @@ function call(op,data={},tx=[],signal){
 }
 async function audioContext(){if(!Audio)throw Error('AudioContext missing');ctx??=new Audio();if(ctx.state==='suspended')await ctx.resume();return ctx}
 function warmSpeaker(){return warmTts??=(call('warm',{key:'tts'}).catch(e=>{warmTts=null;throw e}))}
-async function speak(text,selected,token){
+async function speak(text,selected,token,onStart){
  if(!voiceOn.checked||!selected||!ctx)return 'silent';
  const job={abort:new AbortController(),source:null,token,reason:null};
  activeSpeech=job;speechStop.hidden=false;
@@ -175,7 +176,7 @@ async function speak(text,selected,token){
   await new Promise((resolve,reject)=>{
    const finish=()=>{src.onended=null;signal.removeEventListener('abort',finish);resolve()};
    src.onended=finish;signal.addEventListener('abort',finish,{once:true});
-   try{src.start()}catch(e){src.onended=null;signal.removeEventListener('abort',finish);reject(e)}
+   try{src.start();onStart?.()}catch(e){src.onended=null;signal.removeEventListener('abort',finish);reject(e)}
   });
   return job.reason??'played';
  }catch(e){
@@ -195,15 +196,28 @@ async function talk(raw,{fromMic=false}={}){
  const speaker=turnAvatar==='round'?'こぴぺたん':profiles[turnAvatar].label;
  starter.hidden=true;add('あなた',t,fromMic?'音声':'文字');const entry=add(speaker,'…');let answer='';
  setNote(readyLlm?'返事を考えています…':'初回：会話モデルをダウンロード中…','paused');
+ if(turnEpoch===avatarEpoch)window.voxelMotion?.('think');
  try{
    answer=(await call('chat',{profileId:turnAvatar,messages:[...memory,{role:'user',content:t}]})).trim();
    readyLlm=true;setEntry(entry,answer);latest.textContent=answer;$('#latestSpeaker').textContent=speaker;
    memory=[...memory,{role:'user',content:t},{role:'assistant',content:answer}].slice(-8);
-   const q=t+' '+answer;
-   if(turnEpoch===avatarEpoch)window.voxelMotion?.(/手を振|自己紹介|こんにちは|こんばんは|おはよ|はじめまして|またね|ばいばい|\bhello\b/i.test(q)?'wave':/ありがとう|やった|おめでとう|うれし|嬉し|🎉/.test(q)?'happy':/ごめん|すみません|悲し|残念|心配|疲れ/.test(q)?'soft':/[？?]/.test(answer)?'tilt':'nod');
-   if(turnEpoch===avatarEpoch&&(!fromMic||session===sequence)&&voiceOn.checked){
-    try{if(await speak(answer,voice.value,fromMic?session:undefined)==='user')return;}
-    catch(e){console.warn(e);setNote('文字の返事は表示しました。音声合成はできませんでした。');return}
+   let cue=fallbackReaction(t,answer), reacted=false;
+   const safeTurn=()=>turnEpoch===avatarEpoch&&(!fromMic||session===sequence);
+   const react=()=>{if(!reacted&&safeTurn()){reacted=true;window.voxelMotion?.(cue);}};
+   const speechEnabled=safeTurn()&&voiceOn.checked;
+   // Text is already visible. Classify locally while speech is prepared.
+   const judgment=safeTurn()?call('reaction',{messages:memory.slice(-6)})
+     .then(result=>{if(!reacted){const next=parseReaction(result);if(next&&(cue!=='soft'||!['happy','wave','surprise'].includes(next)))cue=next;}}).catch(()=>{}):Promise.resolve();
+   if(speechEnabled){
+    try{const outcome=await speak(answer,voice.value,fromMic?session:undefined,react);
+      if(outcome==='user')return;
+    }catch(e){console.warn(e);react();setNote('文字の返事は表示しました。音声合成はできませんでした。');return}
+   }
+   if(!reacted&&safeTurn()){
+    let deadline;
+    try{await Promise.race([judgment,new Promise(resolve=>{deadline=setTimeout(resolve,650);})]);}
+    finally{clearTimeout(deadline);}
+    react();
    }
    setNote(live?'マイク待機中。話しかけてください。':'文字だけでも会話できます。');
  }catch(e){console.warn(e);setEntry(entry,'返事を生成できませんでした。');if(!fromMic&&!words.value)words.value=t;setNote('会話モデルの取得・実行に失敗しました。通信とブラウザのWASM対応を確認してください。');}

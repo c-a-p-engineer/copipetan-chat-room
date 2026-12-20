@@ -1,8 +1,22 @@
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), submit=$('#talk button');
 const setNote=t=>note.textContent=t;
+const voiceOn=$('#voiceOn'), voiceState=$('#voiceState');
+try { voiceOn.checked=localStorage.getItem('mascot-sound')!=='off'; } catch {}
+function syncVoice(){voiceState.textContent=voiceOn.checked?'オン':'オフ';voice.disabled=!voiceOn.checked;}
+syncVoice();
+$('#wave').onclick=()=>{if(window.voxelMotion)window.voxelMotion('wave');else setNote('3Dが読み込めていないため、手を振る表示は使えません。');};
 function add(a,b){const p=document.createElement('p'),q=document.createElement('b');q.textContent=a;p.append(q,document.createTextNode('　'+b));log.append(p);log.scrollTop=log.scrollHeight;return p}
 let worker,count=0,pending=new Map(),ctx,live=false,turnBusy=false,asrBusy=false,sequence=0,stream,micGraph,currentAudio,readyLlm=false,readyTts=false;
-let memory=[],warmTts=null,dropUntil=0;
+let memory=[],warmTts=null,dropUntil=0, audioRevision=0;
+let analyser=null,waveform=null;
+window.mascotMouthLevel=()=>{
+ if(!analyser||!waveform)return 0; analyser.getFloatTimeDomainData(waveform);
+ let sum=0;for(const v of waveform)sum+=v*v;
+ return Math.min(1,Math.max(0,(Math.sqrt(sum/waveform.length)-.009)*5));
+};
+voiceOn.onchange=()=>{audioRevision++;syncVoice();try{localStorage.setItem('mascot-sound',voiceOn.checked?'on':'off')}catch{}
+ if(voiceOn.checked)void audioContext().catch(()=>{});else try{currentAudio?.stop()}catch{}
+};
 const Audio=window.AudioContext||window.webkitAudioContext;
 function getWorker(){
  if(worker)return worker;
@@ -15,14 +29,15 @@ function call(op,data={},tx=[]){return new Promise((resolve,reject)=>{const id=+
 async function audioContext(){if(!Audio)throw Error('AudioContext missing');ctx??=new Audio();if(ctx.state==='suspended')await ctx.resume();return ctx}
 function warmSpeaker(){return warmTts??=(call('warm',{key:'tts'}).then(()=>readyTts=true).catch(e=>{warmTts=null;throw e}))}
 async function speak(a,selected,token){
- if(!selected||!ctx)return;
+ if(!voiceOn.checked||!selected||!ctx)return;
+ const revision=audioRevision;
  if(!readyTts)setNote('音声モデルを準備中…');
  const {audio,sampleRate}=await call('tts',{text:a.slice(0,220),voice:selected});
  readyTts=true;
- if(!audio.length||(token!==undefined&&token!==sequence))return;
+ if(!voiceOn.checked||revision!==audioRevision||!audio.length||(token!==undefined&&token!==sequence))return;
  const b=ctx.createBuffer(1,audio.length,sampleRate);b.copyToChannel(audio,0);
- const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);currentAudio=s;window.voxelSpeaking=true;setNote('こぴぺたんが返事をしています');
- try{await new Promise(resolve=>{s.onended=resolve;s.start()});}finally{window.voxelSpeaking=false;if(currentAudio===s)currentAudio=null;}
+ const s=ctx.createBufferSource();s.buffer=b;const meter=ctx.createAnalyser();meter.fftSize=512;s.connect(meter);meter.connect(ctx.destination);analyser=meter;waveform=new Float32Array(meter.fftSize);currentAudio=s;window.voxelSpeaking=true;setNote('こぴぺたんが返事をしています');
+ try{await new Promise(resolve=>{s.onended=resolve;s.start()});}finally{window.voxelSpeaking=false;if(currentAudio===s){currentAudio=null;analyser=null;waveform=null;}s.disconnect();meter.disconnect();}
 }
 function resetVad(){pre=[];clip=[];active=false;quiet=0;total=0;voiced=0}
 async function talk(raw,{fromMic=false}={}){
@@ -34,8 +49,9 @@ async function talk(raw,{fromMic=false}={}){
    answer=(await call('chat',{messages:[...memory,{role:'user',content:t}]})).trim();
    readyLlm=true;entry.lastChild.textContent='　'+answer;
    memory=[...memory,{role:'user',content:t},{role:'assistant',content:answer}].slice(-8);
-   window.voxelMotion?.(/[！!😊]|こんにちは|ありがとう/.test(answer)?'hop':'nod');
-   if((!fromMic||session===sequence)&&voice.value){try{await speak(answer,voice.value,fromMic?session:undefined)}catch(e){console.warn(e);setNote('文字の返事は表示しました。音声合成はできませんでした。');return}}
+   const q=t+' '+answer;
+   window.voxelMotion?.(/手を振|自己紹介|こんにちは|こんばんは|おはよ|はじめまして|またね|ばいばい|\bhello\b/i.test(q)?'wave':/ありがとう|やった|おめでとう|うれし|嬉し|🎉/.test(q)?'happy':/ごめん|すみません|悲し|残念|心配|疲れ/.test(q)?'soft':/[？?]/.test(answer)?'tilt':'nod');
+   if((!fromMic||session===sequence)&&voiceOn.checked){try{await speak(answer,voice.value,fromMic?session:undefined)}catch(e){console.warn(e);setNote('文字の返事は表示しました。音声合成はできませんでした。');return}}
    setNote(live?'マイク待機中。話しかけてください。':'文字だけでも会話できます。');
  }catch(e){console.warn(e);entry.lastChild.textContent='　返事を生成できませんでした。';if(!fromMic&&!words.value)words.value=t;setNote('会話モデルの取得・実行に失敗しました。通信とブラウザのWASM対応を確認してください。');}
  finally{turnBusy=false;submit.disabled=false;dropUntil=performance.now()+350;resetVad();}
@@ -72,7 +88,7 @@ mic.onclick=async()=>{
  try{
   const c=await audioContext();acquired=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(token!==sequence){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;
   if(!voice.value)voice.value='mio';
-  await Promise.all([call('warm',{key:'asr'}),c.audioWorklet.addModule(new URL('./mic.worklet.mjs',import.meta.url))]);void warmSpeaker().catch(()=>{});
+  await Promise.all([call('warm',{key:'asr'}),c.audioWorklet.addModule(new URL('./mic.worklet.mjs',import.meta.url))]);if(voiceOn.checked)void warmSpeaker().catch(()=>{});
   if(token!==sequence){acquired.getTracks().forEach(t=>t.stop());return}
   const source=c.createMediaStreamSource(acquired), work=new AudioWorkletNode(c,'voxel-mic'),mute=c.createGain();mute.gain.value=0;source.connect(work).connect(mute).connect(c.destination);work.port.onmessage=onSamples;micGraph=[source,work,mute];live=true;
   mic.textContent='■ マイク停止';mic.setAttribute('aria-pressed','true');setNote('マイク待機中。話しかけてください。');
@@ -80,6 +96,6 @@ mic.onclick=async()=>{
  finally{mic.disabled=false}
 };
 if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){mic.disabled=true;mic.textContent='音声入力 非対応'}
-$('#talk').onsubmit=e=>{e.preventDefault();const t=words.value.trim();if(!t||turnBusy||asrBusy)return;words.value='';if(voice.value)void audioContext().then(()=>talk(t)).catch(()=>talk(t));else void talk(t)};
+$('#talk').onsubmit=e=>{e.preventDefault();const t=words.value.trim();if(!t||turnBusy||asrBusy)return;words.value='';if(voiceOn.checked)void audioContext().then(()=>talk(t)).catch(()=>talk(t));else void talk(t)};
 for(const el of document.querySelectorAll('[data-prompt]'))el.onclick=()=>{words.value=el.dataset.prompt;$('#talk').requestSubmit()};
 window.addEventListener('pagehide',()=>{if(stream)stopMic()});

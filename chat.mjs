@@ -1,7 +1,7 @@
 import {searchPlan} from './qiita-lookup.mjs?v=2';
-import {advanceEmotion,fromClassifier,inspectTurn} from './avatar-emotion.mjs?v=1';
-import {bindEmotionPanel} from './emotion-panel.mjs?v=1';
-import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles,displayNameFor,customNameFor,setAvatarDisplayName,listenAvatarName} from './avatars.mjs?v=9';
+import {advanceEmotion,fromClassifier,inspectTurn,requestPerformance,facePreviews} from './avatar-emotion.mjs?v=2';
+import {bindEmotionPanel} from './emotion-panel.mjs?v=2';
+import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles,displayNameFor,customNameFor,setAvatarDisplayName,listenAvatarName} from './avatars.mjs?v=10';
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), form=$('#talk'), submit=form.querySelector('button[type=submit]'), micLabel=$('#micLabel'), latest=$('#latest');
 const voiceOn=$('#voiceOn'), voiceState=$('#voiceState'), starter=$('#starter'), jump=$('#jumpLatest'), settings=$('#settings'), speechStop=$('#speechStop');
 const micStates={
@@ -94,7 +94,13 @@ function syncMotionTest(){
 const emotionPanel=bindEmotionPanel({
  toggle:$('#emotionToggle'),panel:$('#emotionDebug'),row:$('#stageDebugRow'),
  selected:selectedAvatar,getCapabilities:()=>window.voxelMotionCapabilities,
+ preview:key=>{if(Object.hasOwn(facePreviews,key))playDecision(selectedAvatar(),facePreviews[key]);},
 });
+function playDecision(avatar,decision){
+ const style=advanceEmotion(emotionPanel.current(avatar),decision);
+ emotionPanel.record(avatar,style);
+ if(style.action!=='none')window.voxelMotion?.(style.action,style.strength,{hold:style.hold===true});
+}
 listenAvatar(()=>emotionPanel.draw());
 window.addEventListener('mascot-motion-state',()=>{syncMotionTest();emotionPanel.draw();});
 for(const button of motionButtons)button.addEventListener('click',()=>{
@@ -164,7 +170,7 @@ voiceOn.onchange=()=>{
 const Audio=window.AudioContext||window.webkitAudioContext;
 function getWorker(lane){
  if(lane.worker)return lane.worker;
- const worker=new Worker(new URL('./engine.worker.mjs?v=12',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./engine.worker.mjs?v=13',import.meta.url),{type:'module'});
  lane.worker=worker;
  worker.onmessage=({data:{id,result,error}})=>{
   const p=lane.pending.get(id);if(!p)return;
@@ -260,16 +266,20 @@ function searchResultLink(entry,query){
 }
 async function talk(raw,{fromMic=false,forceQiita=false}={}){
  const t=raw.trim();if(!hasSpokenContent(t)||turnBusy||(!fromMic&&asrBusy))return;
- const auto=qiitaAuto.checked;
+ const auto=qiitaAuto.checked,direct=requestPerformance(t);
  const session=sequence,turnAvatar=selectedAvatar(),turnEpoch=avatarEpoch;
  turnBusy=true;lockTurn(true);resetVad();
  greetingOpen=false;
  const speaker=displayNameFor(turnAvatar);
- starter.hidden=true;add('あなた',t,fromMic?'音声':'文字',forceQiita?'Qiita 手動':auto?'Qiita ON':'Qiita OFF');const entry=add(speaker,'…');let answer='';
+ starter.hidden=true;add('あなた',t,fromMic?'音声':'文字',direct?'表情・動作':forceQiita?'Qiita 手動':auto?'Qiita ON':'Qiita OFF');const entry=add(speaker,'…');let answer='';
  setNote(readyLlm?'返事を考えています…':'初回：会話モデルをダウンロード中…','paused');
  try{
-   const plan=searchPlan(t,{force:forceQiita,previous:technology,auto});
-   if(plan.route==='search'){
+   const plan=direct?{route:'performance'}:searchPlan(t,{force:forceQiita,previous:technology,auto});
+   if(direct){
+     // A requested face must not depend on an LLM response or Qiita.
+     answer={happy:'喜の表情です。',firm:'怒の表情です。',soft:'哀の表情です。',fun:'楽の表情です。',wave:'顔の横で手を振ります。'}[direct.action];
+     if(turnEpoch===avatarEpoch)playDecision(turnAvatar,direct);
+   }else if(plan.route==='search'){
      technology=plan.keywords;
      setNote('Qiitaで参考記事を探しています…','paused');
      try{
@@ -300,7 +310,7 @@ async function talk(raw,{fromMic=false,forceQiita=false}={}){
    if(turnEpoch===avatarEpoch){latestAvatar=turnAvatar;latest.textContent=answer;latestSpeaker.textContent=displayNameFor(turnAvatar);}
    memory=[...memory,{role:'user',content:t},{role:'assistant',content:answer}].slice(-8);
    const safeTurn=()=>turnEpoch===avatarEpoch&&(!fromMic||session===sequence);
-   const explicit=inspectTurn(t,answer,{technical:plan.route==='search'});
+   const explicit=direct??inspectTurn(t,answer,{technical:plan.route==='search'});
    const judgment=explicit?Promise.resolve(explicit):new Promise(resolve=>{
      const timer=setTimeout(()=>resolve(fromClassifier(null)),760);
      call('reaction',{messages:memory.slice(-4)}).then(result=>{
@@ -309,10 +319,8 @@ async function talk(raw,{fromMic=false,forceQiita=false}={}){
    });
    let applied;
    const react=()=>applied??=judgment.then(choice=>{
-     if(!safeTurn())return;
-     const style=advanceEmotion(emotionPanel.current(turnAvatar),choice);
-     emotionPanel.record(turnAvatar,style);
-     if(style.action!=='none')window.voxelMotion?.(style.action,style.strength);
+     if(!safeTurn()||direct)return;
+     playDecision(turnAvatar,choice);
    });
    if(safeTurn()&&voiceOn.checked){
      try{

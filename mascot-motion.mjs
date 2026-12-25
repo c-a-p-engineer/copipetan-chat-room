@@ -3,7 +3,7 @@ const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const ease=(v)=>{v=clamp(v);return v*v*(3-2*v)};
 const rest=()=>({wave:0,otherArm:0,nod:0,roll:0,hop:0,eye:1,wide:1,shift:0,turn:0,steps:0,knee:0,smile:0});
 export function poseFor(g,t){
- const duration={wave:1.55,happy:1.25,fun:1.75,firm:1.3,tilt:1.55,soft:1.85,nod:.82,think:2,surprise:1.25,dance:4.4}[g]??0;
+ const duration={wave:2.55,happy:1.25,fun:1.75,firm:1.3,tilt:1.55,soft:1.85,nod:.82,think:2,surprise:1.25,dance:4.4}[g]??0;
  const p=rest();
  if(t<0||t>=duration)return p;
  const w=ease(t/.27)*ease((duration-t)/.38);
@@ -50,14 +50,15 @@ export function bindMascot(T,root){
  }
  const restPosition=root.position.clone(), restRotation=root.rotation.clone();
  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
- let start=-10000,mode='nod',mouth=0,last=0,gain=1;
+ let start=-10000,mode='nod',mouth=0,last=0,gain=1,holdFace=false;
  return {
   capabilities:'ロボ：左右フリッパー・胴体・LED目。顔のモーフと脚の関節なし。',
-  play(g,strength=1){mode=g;start=performance.now();gain=clamp(Number.isFinite(strength)?strength:1,0,1.3);},
+  play(g,strength=1,{hold=false}={}){mode=g;holdFace=hold;start=performance.now();gain=clamp(Number.isFinite(strength)?strength:1,0,1.3);},
   frame(now,level,speaking){
    const dt=Math.min(60,Math.max(0,now-last));last=now;
    mouth+=(clamp(level)-mouth)*(1-Math.exp(-dt/(level>mouth?38:90)));
-   const p=poseFor(mode,(now-start)/1000), m=(reduce ? .30:1)*gain;
+   const elapsed=(now-start)/1000;
+   const p=poseFor(mode,holdFace&&['happy','firm','soft','fun'].includes(mode)&&elapsed>.55&&elapsed<3.15?.55:elapsed), m=(reduce ? .30:1)*gain;
    root.rotation.x=restRotation.x+p.nod*m;root.rotation.z=restRotation.z+p.roll*m;root.rotation.y=restRotation.y+p.turn*m;
    root.position.x=restPosition.x+p.shift*m;root.position.y=restPosition.y+p.hop*m;
    if(arm)arm.rotation.z=p.wave*m;

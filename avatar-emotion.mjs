@@ -4,8 +4,29 @@ export const axes=[['joy','喜'],['anger','怒'],['sadness','哀'],['fun','楽']
 export const actionLabels={none:'変化なし',wave:'手を振る',happy:'笑顔・喜ぶ',fun:'楽しく体を揺らす',firm:'真剣に反応',soft:'静かにうなずく',tilt:'首をかしげる',nod:'うなずく',surprise:'驚く',dance:'ダンス'};
 export const neutral=()=>({joy:0,anger:0,sadness:0,fun:0});
 const plan=(action,reason,source='会話条件')=>({action,reason,source});
+export const facePreviews=Object.freeze({
+ happy:{action:'happy',reason:'喜の表情をプレビュー',source:'デバッグ操作',hold:true},
+ firm:{action:'firm',reason:'怒の表情をプレビュー',source:'デバッグ操作',hold:true},
+ soft:{action:'soft',reason:'哀の表情をプレビュー',source:'デバッグ操作',hold:true},
+ fun:{action:'fun',reason:'楽の表情をプレビュー',source:'デバッグ操作',hold:true},
+});
+const directPoses=[
+ ['happy',/^(?:喜んで|よろこんで|嬉しそうに|喜びの表情(?:を見せて)?|喜の顔(?:を見せて)?)(?:みて?|ください|よ|ね)?$/],
+ ['firm',/^(?:怒って|起こって|おこって)(?:みて?|ください|よ|ね)$|^(?:怒って|怒りの表情(?:を見せて)?|怒った顔(?:を見せて)?|怒の顔(?:を見せて)?)$/],
+ ['soft',/^(?:悲しんで|かなしんで|泣いて|ないて|悲しそうに|悲しい顔(?:を見せて)?|哀の顔(?:を見せて)?)(?:みて?|ください|よ|ね)?$/],
+ ['fun',/^(?:楽しそうに(?:して)?|楽しんで|楽の顔(?:を見せて)?|笑って)(?:みて?|ください|よ|ね)?$/],
+];
+export function requestPerformance(input){
+ const q=String(input).normalize('NFKC').trim().replace(/[。.!！?？\s]+$/u,'').replace(/^(?:ねえ[、, ]*)/u,'');
+ for(const [action,pattern] of directPoses){
+   if(pattern.test(q))return {...facePreviews[action],reason:'表情を指定された',source:'ユーザーの指示'};
+ }
+ if(/^(?:手(?:を)?振って|手(?:を)?ふって|手振りして)(?:みて?|ください|よ|ね)?$/u.test(q))return {...plan('wave','手を振るよう指定','ユーザーの指示'),hold:true};
+ return null;
+}
 export function inspectTurn(input,reply,{technical=false}={}){
  const q=String(input).normalize('NFKC').trim(), a=String(reply).normalize('NFKC').trim();
+ const direct=requestPerformance(q);if(direct)return direct;
  const no=/^(?:何もしないで|表情(?:や動き)?は変えないで|動かないで|じっとして|そのままで)[。!！\s]*$/;
  if(no.test(q))return plan('none','動かさないよう指定');
  const dance=/^(?:ねえ[、,\s]*)?(?:(?:ダンスを?(?:して|見せて|踊って)|踊って)(?:ください|ほしい|みて|くれる|よ|ね)?|dance(?: please)?)[。!！?？\s]*$/i;
@@ -30,7 +51,7 @@ const target={happy:{joy:68,fun:23},fun:{joy:30,fun:68},soft:{sadness:52},firm:{
 export function advanceEmotion(before,decision){
  const now={...before},delta=neutral(), goal=target[decision.action];
  if(goal)for(const [k] of axes){
-   now[k]=Math.min(100,Math.max(0,Math.round(before[k]*.53+(goal[k]??0)*.47)));
+   now[k]=Math.min(100,Math.max(0,Math.round(before[k]*(decision.hold ? .28 : .53)+(goal[k]??0)*(decision.hold ? .72 : .47))));
    delta[k]=now[k]-before[k];
  }
  const level=goal?Math.max(...Object.keys(goal).map(k=>now[k])):0;

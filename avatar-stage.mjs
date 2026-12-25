@@ -1,5 +1,5 @@
-import {profiles,selectedAvatar,selectAvatar,listenAvatar,displayNameFor,listenAvatarName} from './avatars.mjs?v=9';
-import {bindAvatar} from './avatar-motion.mjs?v=10';
+import {profiles,selectedAvatar,selectAvatar,listenAvatar,displayNameFor,listenAvatarName} from './avatars.mjs?v=10';
+import {bindAvatar} from './avatar-motion.mjs?v=11';
 import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=8';
 
 const $=id=>document.getElementById(id);
@@ -156,7 +156,7 @@ async function showAvatar(id){
    if(token!==serial||engine.lost)return;
    active=model;currentEngine=engine;engine.scene.add(model.container);setCamera(engine,model,view,true);
    engine.r.domElement.hidden=false;poster.hidden=true;placeholder.hidden=true;
-   window.voxelMotion=(action,strength)=>{if(active===model)model.motion.play(action,strength);};
+   window.voxelMotion=(action,strength,options)=>{if(active===model)model.motion.play(action,strength,options);};
    window.voxelMotionCapabilities=model.motion.capabilities;
    window.dispatchEvent(new Event('mascot-motion-state'));
    mode='3d';describe();

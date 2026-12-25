@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
 <link rel="stylesheet" href="./room.css?v=14">
-<link rel="stylesheet" href="./motion-styles.css?v=1">
+<link rel="stylesheet" href="./motion-styles.css?v=2">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -51,6 +51,12 @@
           <span data-emotion="sadness">哀 0（0）</span><span data-emotion="fun">楽 0（0）</span>
         </div>
         <p data-emotion-detail></p><p data-motion-rig></p>
+        <div class="face-preview-row" role="group" aria-label="喜怒哀楽の表情テスト">
+          <button type="button" data-face-preview="happy" aria-label="喜の顔">喜</button>
+          <button type="button" data-face-preview="firm" aria-label="怒の顔">怒</button>
+          <button type="button" data-face-preview="soft" aria-label="哀の顔">哀</button>
+          <button type="button" data-face-preview="fun" aria-label="楽の顔">楽</button>
+        </div>
       </aside>
       </div>
       <div class="camera-presets" id="cameraPresets" role="group" aria-label="カメラの位置">
@@ -140,7 +146,7 @@
   </dialog>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
-<script type="module" src="./chat.mjs?v=13"></script>
-<script type="module" src="./avatar-stage.mjs?v=11"></script>
+<script type="module" src="./chat.mjs?v=14"></script>
+<script type="module" src="./avatar-stage.mjs?v=12"></script>
 </body>
 </html>

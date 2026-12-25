@@ -20,3 +20,7 @@
 }
 .compact-view .presence:has(.debug-open){display:block}
 .compact-view .presence:has(.debug-open) .stage{height:53px}
+
+.face-preview-row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.face-preview-row button{padding:0 3px;min-height:28px;border-radius:6px;font-weight:750;color:#d7f7ed}
+@media(max-width:620px){#emotionDebug .face-preview-row{grid-column:2}.emotion-chart{grid-row:1/6}}

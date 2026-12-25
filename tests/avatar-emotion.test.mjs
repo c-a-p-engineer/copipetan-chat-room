@@ -35,3 +35,12 @@ test('ダンスは左右・屈伸があり、4.4秒で待機ポーズへ戻る',
  assert.ok(poses.some(p=>p.knee>.1)&&poses.some(p=>p.smile>.7));
  assert.ok(poses.flatMap(Object.values).every(Number.isFinite));
 });
+
+test('表情を試す直接指示と日本語の変換揺れを拾う',async()=>{
+ const {requestPerformance}=await import('../avatar-emotion.mjs');
+ for(const [text,expected] of [['喜んでみて','happy'],['怒ってみ','firm'],['起こってみ','firm'],['起こってみて','firm'],['怒った顔を見せて','firm'],['悲しんで','soft'],['泣いて','soft'],['楽しそうに','fun'],['笑ってみて','fun'],['手を振って','wave']]){
+   const result=requestPerformance(text);
+   assert.equal(result?.action,expected,text);assert.equal(result.hold,true);
+ }
+ for(const text of ['起こって','朝7時に起こして','イベントが起こってみて分かった','怒ってみないで','怒ってる？','喜怒哀楽とは？','Qiitaで調べたい'])assert.equal(requestPerformance(text),null,text);
+});

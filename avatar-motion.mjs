@@ -1,4 +1,6 @@
-import {bindMascot,poseFor} from './mascot-motion.mjs?v=10';
+import {bindFaceExpressions} from './face-rig.mjs?v=1';
+import {bindFaceWave} from './greeting-wave.mjs?v=2';
+import {bindMascot,poseFor} from './mascot-motion.mjs?v=11';
 
 const norm=name=>String(name).toLowerCase().replace(/[^a-z0-9]/g,'');
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
@@ -54,8 +56,14 @@ export function bindAvatar(T,glb,container,kind){
  const bodyRest=container.position.clone(),rotationRest=container.rotation.clone();
  const headRest=head?.quaternion.clone(),jawRest=jaw?.quaternion.clone();
  const rigMouth=channels(root,['aa','A','vrc.v_aa','mouthOpen','Mouth_A','Fcl_MTH_A']);
- const smile=channels(root,['happy','joy','smile','mouthSmile','Fcl_MTH_Joy','Fcl_ALL_Joy']);
- const smileSides=[...channels(root,['mouthSmileLeft','smileLeft']),...channels(root,['mouthSmileRight','smileRight'])];
+ const expression=human?bindFaceExpressions(root):null;
+ const faceWave=human?bindFaceWave(T,{arm,fore,head,
+   wrist:findNamed(root,['J_Bip_R_Hand','RightHand']),
+   finger:findNamed(root,['J_Bip_R_Middle3_end','RightMiddleTip','J_Bip_R_Middle1']),
+   index:findNamed(root,['J_Bip_R_Index1','RightIndex1']),little:findNamed(root,['J_Bip_R_Little1','RightLittle1']),
+   leftEye:findNamed(root,['J_Adj_L_FaceEye','LeftEye']),
+   rightEye:findNamed(root,['J_Adj_R_FaceEye','RightEye']),
+ }):null;
  const blinkAll=channels(root,['blink','eyeBlink']);
  const blinkLeft=channels(root,['blinkLeft','eyeBlinkLeft','Fcl_EYE_Close_L']);
  const blinkRight=channels(root,['blinkRight','eyeBlinkRight','Fcl_EYE_Close_R']);
@@ -76,7 +84,7 @@ export function bindAvatar(T,glb,container,kind){
  }
  const armAxis=localWorldAxis(arm),foreAxis=localWorldAxis(fore),otherArmAxis=localWorldAxis(otherArm),otherForeAxis=localWorldAxis(otherFore);
  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
- let mouth=0,start=-10000,mode='nod',last=0,gain=1;
+ let mouth=0,start=-10000,mode='nod',last=0,gain=1,holdFace=false;
  const clips=glb.animations??[];
  const mixer=clips.length?new T.AnimationMixer(root):null;
  const idle=clips.find(c=>/idle|breath/.test(norm(c.name)));
@@ -84,15 +92,15 @@ export function bindAvatar(T,glb,container,kind){
  let lastAction=null,usingWaveClip=false;
  const blinkPeriod=4570;
  return {
-  capabilities:human?'ルビィ：腕・脚・頭の骨、笑顔・まばたき・口パク。怒り／悲しみの専用モーフなし。'
+  capabilities:human?(expression?.completeness?'ルビィ：喜怒哀楽の表情モーフ・腕と手首・口パク。':'ルビィ：既存表情と眉・口元の補助変形。')+' 手は顔の横へ。'
     :'グリット：肩・脚・首・顎、発光。顔の表情モーフなし。',
-  play(g,strength=1){
-   mode=g;start=performance.now();gain=clamp(Number.isFinite(strength)?strength:1,0,1.3);
+  play(g,strength=1,{hold=false}={}){
+   faceWave?.reset();mode=g;holdFace=hold;start=performance.now();gain=clamp(Number.isFinite(strength)?strength:1,0,1.3);
    const clip=clips.find(c=>norm(c.name)===norm(g));
    if(!mixer||!clip){usingWaveClip=false;return;}
    lastAction?.fadeOut(.18);
    lastAction=mixer.clipAction(clip).reset().setLoop(T.LoopOnce,1).fadeIn(.14).play();
-   usingWaveClip=g==='wave';
+   usingWaveClip=g==='wave'&&!faceWave;
   },
   frame(now,level,speaking){
    const dt=clamp(now-last,0,60);last=now;
@@ -109,8 +117,9 @@ export function bindAvatar(T,glb,container,kind){
       .multiply(quat.setFromAxisAngle(axisX,(breath+.62*p.nod)*m))
       .multiply(quat.setFromAxisAngle(axisZ,-p.roll*.55*m));
    }else container.rotation.x=rotationRest.x+p.nod*.42*m;
-   if(arm&&armRest&&(!usingWaveClip||elapsed>2))arm.quaternion.copy(armRest).multiply(quat.setFromAxisAngle(armAxis,p.wave*(human ? .32 : .20)*m));
-   if(fore&&foreRest&&(!usingWaveClip||elapsed>2))fore.quaternion.copy(foreRest).multiply(quat.setFromAxisAngle(foreAxis,.10*p.wave*Math.sin(elapsed*13)*m));
+   const waving=mode==='wave'&&faceWave?.frame(elapsed,m);
+   if(!waving&&arm&&armRest&&(!usingWaveClip||elapsed>2))arm.quaternion.copy(armRest).multiply(quat.setFromAxisAngle(armAxis,p.wave*(human ? .32 : .20)*m));
+   if(!waving&&fore&&foreRest&&(!usingWaveClip||elapsed>2))fore.quaternion.copy(foreRest).multiply(quat.setFromAxisAngle(foreAxis,.10*p.wave*Math.sin(elapsed*13)*m));
    if(otherArm&&otherArmRest)otherArm.quaternion.copy(otherArmRest).multiply(quat.setFromAxisAngle(otherArmAxis,p.otherArm*(human ? .34 : .22)*m));
    if(otherFore&&otherForeRest)otherFore.quaternion.copy(otherForeRest).multiply(quat.setFromAxisAngle(otherForeAxis,.13*p.otherArm*m));
    for(const [i,{hip,knee,hipRest,kneeRest}] of legs.entries()){
@@ -119,16 +128,21 @@ export function bindAvatar(T,glb,container,kind){
    }
    if(jaw&&jawRest)jaw.quaternion.copy(jawRest).multiply(quat.setFromAxisAngle(axisX,(speaking?mouth:0)*.082));
    setChannels(rigMouth,speaking?mouth*.92:0);
-   const joy=clamp(p.smile*gain);
-   const concern=['soft','firm'].includes(mode)?clamp((1-p.eye)*1.5):0;
+   const facialDuration=holdFace?3.55:mode==='happy'?1.65:2.0;
+   const envelope=clamp(elapsed/.18)*clamp((facialDuration-elapsed)/.40);
+   const channel=clamp(envelope*gain*(holdFace?1.20:.88));
+   const joy=mode==='happy'?channel:mode==='dance'?clamp(p.smile*gain):0;
+   const fun=mode==='fun'?channel:0;
+   const angry=mode==='firm'?channel:0;
+   const sorrow=mode==='soft'?channel:0;
    const surprise=mode==='surprise'?clamp((p.eye-1)*4):0;
-   setChannels(smile,joy*.88);setChannels(smileSides,joy*.88);
+   expression?.frame({joy,angry,sorrow,fun});
    // A small head tilt also conveys delight on rigid models without morphs.
    if(joy>0&&head&&headRest&&(head.isBone||!human))head.quaternion.multiply(quat.setFromAxisAngle(axisZ,-joy*.092*m));
-   const blink=Math.max(concern*.33,joy*((smile.length||smileSides.length) ? .10 : .31),Math.max(0,1-Math.abs((now%blinkPeriod)-3880)/110));
+   const blink=Math.max(angry*.26,sorrow*(expression?.completeness ? .10 : .30),joy*.05,fun*(expression?.completeness ? .06 : .40),Math.max(0,1-Math.abs((now%blinkPeriod)-3880)/110));
    if(blinkAll.length)setChannels(blinkAll,blink);
    else{setChannels(blinkLeft,blink);setChannels(blinkRight,blink);}
-   for(const [material,baseline] of visors)material.emissiveIntensity=baseline*(1+(speaking?mouth*.70:0)+joy*.52+surprise*.43-concern*.24);
+   for(const [material,baseline] of visors)material.emissiveIntensity=baseline*(1+(speaking?mouth*.70:0)+joy*.52+fun*.42+surprise*.43-sorrow*.24+angry*.28);
   }
  };
 }

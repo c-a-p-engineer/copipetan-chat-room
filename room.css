@@ -148,3 +148,15 @@ dialog::backdrop{background:#100a18b0}
 .room-info{min-height:44px;min-width:40px;display:inline-grid;place-items:center;padding:0 4px;font-size:.75rem;white-space:nowrap}
 .room-info,.github-info{color:var(--mint);text-underline-offset:.22em}
 .room-info:focus-visible,.github-info:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:6px}
+
+/* Qiita is a separate action, so normal send remains the default on Enter. */
+.qiita-search{flex:none;border:1px solid #7c647f;border-radius:8px;padding:3px 8px;background:#302341;color:#ffdaed;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;min-height:30px}
+.qiita-search:hover:not(:disabled){background:#472d54}
+.qiita-search:disabled{opacity:.55;cursor:default}
+.qiita-sources{display:grid;gap:3px;border-top:1px solid #8c72904f;margin-top:5px;padding-top:5px;font-size:.74rem}
+.qiita-sources b{color:#f3c9df}
+.qiita-sources a,.qiita-search-link{color:#d6d8ff;text-decoration:underline;text-underline-offset:2px}
+#qiitaHelp{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(max-width:360px){.qiita-search{padding-inline:5px;font-size:.68rem}.compose-status{gap:4px}}
+.transcript-actions{display:flex;align-items:center;gap:9px}
+.transcript-github{font-size:.68rem;line-height:1.2;white-space:nowrap;padding:5px 0}

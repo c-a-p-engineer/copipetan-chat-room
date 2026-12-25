@@ -1,3 +1,4 @@
+import {searchPlan} from './qiita-lookup.mjs?v=1';
 import {fallbackReaction, parseReaction} from './conversation-motion.mjs?v=9';
 import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles} from './avatars.mjs?v=8';
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), form=$('#talk'), submit=form.querySelector('button[type=submit]'), micLabel=$('#micLabel'), latest=$('#latest');
@@ -91,7 +92,7 @@ function setEntry(entry,text){
 }
 const channels={dialogue:{worker:null,pending:new Map()},speech:{worker:null,pending:new Map()}};
 let count=0,ctx,live=false,turnBusy=false,asrBusy=false,sequence=0,stream,micGraph,readyLlm=false;
-let memory=[],warmTts=null,dropUntil=0,avatarEpoch=0,activeSpeech=null;
+let technology=[],memory=[],warmTts=null,dropUntil=0,avatarEpoch=0,activeSpeech=null;
 let analyser=null,waveform=null;
 window.mascotMouthLevel=()=>{
  if(!analyser||!waveform)return 0; analyser.getFloatTimeDomainData(waveform);
@@ -125,7 +126,7 @@ voiceOn.onchange=()=>{
 const Audio=window.AudioContext||window.webkitAudioContext;
 function getWorker(lane){
  if(lane.worker)return lane.worker;
- const worker=new Worker(new URL('./engine.worker.mjs?v=9',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./engine.worker.mjs?v=10',import.meta.url),{type:'module'});
  lane.worker=worker;
  worker.onmessage=({data:{id,result,error}})=>{
   const p=lane.pending.get(id);if(!p)return;
@@ -189,17 +190,57 @@ async function speak(text,selected,token,onStart){
  }
 }
 function resetVad(){pre=[];clip=[];active=false;quiet=0;total=0;voiced=0}
-async function talk(raw,{fromMic=false}={}){
+const qiitaSearch=$('#qiitaSearch');
+function lockTurn(busy){submit.disabled=busy;qiitaSearch.disabled=busy;}
+function addSources(entry,sources){
+ if(!sources.length)return;
+ const list=document.createElement('span');list.className='qiita-sources';
+ const label=document.createElement('b');label.textContent='Qiitaの参考記事';list.append(label);
+ for(const {url,title} of sources){
+  const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=title;list.append(link);
+ }
+ entry.after(list);scrollLatest();
+}
+function searchResultLink(entry,query){
+ const link=document.createElement('a');link.className='qiita-search-link';
+ const url=new URL('https://qiita.com/search');url.searchParams.set('q',query);
+ link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Qiitaの検索画面で開く';
+ entry.after(link);scrollLatest();
+}
+async function talk(raw,{fromMic=false,forceQiita=false}={}){
  const t=raw.trim();if(!t||turnBusy||(!fromMic&&asrBusy))return;
  const session=sequence,turnAvatar=selectedAvatar(),turnEpoch=avatarEpoch;
- turnBusy=true;submit.disabled=true;resetVad();
+ turnBusy=true;lockTurn(true);resetVad();
  const speaker=turnAvatar==='round'?'こぴぺたん':profiles[turnAvatar].label;
- starter.hidden=true;add('あなた',t,fromMic?'音声':'文字');const entry=add(speaker,'…');let answer='';
+ starter.hidden=true;add('あなた',t,forceQiita?'Qiita':fromMic?'音声':'文字');const entry=add(speaker,'…');let answer='';
  setNote(readyLlm?'返事を考えています…':'初回：会話モデルをダウンロード中…','paused');
  if(turnEpoch===avatarEpoch)window.voxelMotion?.('think');
  try{
-   answer=(await call('chat',{profileId:turnAvatar,messages:[...memory,{role:'user',content:t}]})).trim();
-   readyLlm=true;setEntry(entry,answer);latest.textContent=answer;$('#latestSpeaker').textContent=speaker;
+   const plan=searchPlan(t,{force:forceQiita,previous:technology});
+   if(plan.route==='search'){
+     technology=plan.keywords;
+     setNote('Qiitaで参考記事を探しています…','paused');
+     try{
+       const {makeQiitaGraph}=await import('./qiita-graph.bundle.mjs?v=1');
+       const graph=makeQiitaGraph({
+         onStep:step=>{if(step==='answer')setNote('参考記事をもとに返事を作っています…','paused')},
+         summarize:(question,sources,query)=>call('technical',{question,query,sources:sources.map(({title,summary})=>({title,summary}))}),
+       });
+       const result=await graph.invoke({query:plan.query,question:t,sources:[]});
+       answer=result.answer;
+       if(result.outcome==='answered')readyLlm=true;
+       addSources(entry,result.sources);
+       if(!result.sources.length)searchResultLink(entry,plan.query);
+     }catch(e){
+       console.warn(e);answer='Qiita検索を起動できませんでした。下のリンクから検索できます。';searchResultLink(entry,plan.query);
+     }
+   }else if(plan.route==='blocked'||plan.route==='missing'){
+     answer=plan.route==='blocked'?'URLやトークン、メールアドレスを除き、公開してよい技術名だけで検索してください。':'調べたい技術名を入力してください。';
+   }else{
+     answer=(await call('chat',{profileId:turnAvatar,messages:[...memory,{role:'user',content:t}]})).trim();
+     readyLlm=true;
+   }
+   setEntry(entry,answer);latest.textContent=answer;$('#latestSpeaker').textContent=speaker;
    memory=[...memory,{role:'user',content:t},{role:'assistant',content:answer}].slice(-8);
    let cue=fallbackReaction(t,answer), reacted=false;
    const safeTurn=()=>turnEpoch===avatarEpoch&&(!fromMic||session===sequence);
@@ -221,7 +262,7 @@ async function talk(raw,{fromMic=false}={}){
    }
    setNote(live?'マイク待機中。話しかけてください。':'文字だけでも会話できます。');
  }catch(e){console.warn(e);setEntry(entry,'返事を生成できませんでした。');if(!fromMic&&!words.value)words.value=t;setNote('会話モデルの取得・実行に失敗しました。通信とブラウザのWASM対応を確認してください。');}
- finally{turnBusy=false;submit.disabled=false;if(live)syncMic('ready');dropUntil=performance.now()+350;resetVad();}
+ finally{turnBusy=false;lockTurn(false);if(live)syncMic('ready');dropUntil=performance.now()+350;resetVad();}
 }
 let pre=[],clip=[],active=false,quiet=0,total=0,voiced=0,noise=.004;
 function as16(buffers){
@@ -231,10 +272,10 @@ function as16(buffers){
  return out;
 }
 async function take(buffers){
- const token=sequence,pcm=as16(buffers);asrBusy=true;submit.disabled=true;setNote('聞いた言葉を文字にしています…','recognizing');
+ const token=sequence,pcm=as16(buffers);asrBusy=true;lockTurn(true);setNote('聞いた言葉を文字にしています…','recognizing');
  try{const t=await call('asr',{pcm},[pcm.buffer]);if(token!==sequence||!live)return;if(t?.trim())await talk(t,{fromMic:true});else setNote('聞き取れませんでした。もう一度どうぞ。')}
  catch(e){console.warn(e);if(token===sequence&&live)setNote('音声認識に失敗しました。文字入力は使えます。')}
- finally{asrBusy=false;submit.disabled=turnBusy;if(live&&!turnBusy)syncMic('ready');dropUntil=performance.now()+250;resetVad()}
+ finally{asrBusy=false;lockTurn(turnBusy);if(live&&!turnBusy)syncMic('ready');dropUntil=performance.now()+250;resetVad()}
 }
 function onSamples({data}){
  if(!live||turnBusy||asrBusy||performance.now()<dropUntil)return;
@@ -273,6 +314,14 @@ form.onsubmit=e=>{
  words.value='';
  if(voiceOn.checked)void audioContext().catch(()=>{});
  void talk(t);
+};
+qiitaSearch.onclick=()=>{
+ const t=words.value.trim();
+ if(!t){words.focus();setNote('Qiitaで調べたい技術名を入力してください。');return;}
+ if(composing||turnBusy||asrBusy)return;
+ words.value='';
+ if(voiceOn.checked)void audioContext().catch(()=>{});
+ void talk(t,{forceQiita:true});
 };
 for(const el of document.querySelectorAll('[data-prompt]'))el.onclick=()=>{
  if(turnBusy||asrBusy)return;

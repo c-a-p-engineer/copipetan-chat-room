@@ -2,9 +2,9 @@
 
 [会話室を開く](https://c-a-p-engineer.github.io/copipetan-chat-room/) · [公開ページの使用技術・ライセンス](https://c-a-p-engineer.github.io/copipetan-chat-room/about.html) · [素材の出典](./LICENSE-ASSET.md)
 
-3Dキャラクターを見ながら、文字や声で話せる会話室です。APIキーは不要です。
+3Dキャラクターを見ながら、文字や声で話せる会話室です。技術の質問では Qiita の公開記事を検索し、参考記事のリンク付きで答えます。APIキーは不要です。
 
-**目次：** [キャラクター](#キャラクター) · [操作](#操作) · [仕組み](#仕組み) · [使用技術とライセンス](#使用技術とライセンス) · [開発](#動作環境と開発)
+**目次：** [キャラクター](#キャラクター) · [操作](#操作) · [仕組み](#仕組み) · [Qiita検索の図解](#qiita検索の図解) · [使用技術とライセンス](#使用技術とライセンス) · [開発](#動作環境と開発)
 
 ## キャラクター
 
@@ -34,6 +34,7 @@
 | 読み上げ | chibi-ttsが **mio** または **yamato** で読み上げます。返事を読んでいる間は、マイクから次の発話を受け付けない交互会話です。 |
 | 口パクと動き | 音声の強さに合わせて口・顎が動きます。会話の直近の流れと返事を端末内で分類し、挨拶には手振り、喜びには笑顔、つらい話には静かなうなずきなどを自動で選びます。分類が間に合わない場合は簡易判定に切り替わります。文字だけの会話でも動きます。音素ごとの口形には切り替えていません。 |
 | 3D表示 | Three.jsでGLBを描画します。キャラクターは別のモデルに読み替え、WebGLが使えない場合は同じモデルの静止画を表示します。 |
+| 技術検索 | LangChainのQiita検索ツールをLangGraphから実行。記事の有無で応答を分け、検索語だけをQiitaに送ります。 |
 | 保存と通信 | 音声の設定などは端末に保存。会話履歴はページを閉じると消えます。会話と音声の処理はブラウザ内で行い、最初にライブラリとモデルを外部から取得します。 |
 
 ### モデルごとの動き
@@ -52,6 +53,7 @@
 | chibi-asr | 音声入力の文字起こし | [Apache-2.0](https://github.com/simulacra-inc/chibi-asr/blob/main/LICENSE) |
 | chibi-tts | 返事の読み上げ | [Apache-2.0](https://github.com/simulacra-inc/chibi-tts/blob/main/LICENSE) |
 | chibi-yomi | 読み上げ用の読み・アクセント | [Apache-2.0](https://github.com/simulacra-inc/chibi-yomi/blob/main/LICENSE) |
+| LangChain JS / LangGraph JS | Qiita検索ツールの定義 / 検索後の処理の分岐 | [MIT・同梱依存の詳細](./QIITA-THIRD-PARTY-NOTICES.txt) |
 | ルビィの素体 | pixiv・VRoid Studio β版 Victoria Rubin | [CC0（素体）](https://vroid.pixiv.help/hc/ja/articles/360014900233) · [改変内容](./LICENSE-ASSET.md) |
 | 会話室の独自コード・独自素材 | アプリ本体・オリジナルモデル等 | 別途の再利用ライセンスは未指定 |
 
@@ -69,7 +71,48 @@
 | --- | --- |
 | [`index.html`](./index.html)・[`room.css`](./room.css) | 会話画面と画面レイアウト |
 | [`chat.mjs`](./chat.mjs)・[`mic.worklet.mjs`](./mic.worklet.mjs) | 入力、履歴、音声制御 |
-| [`engine.worker.mjs`](./engine.worker.mjs) | ブラウザ内の会話、感情に合う仕草の分類、音声処理 |
+| [`engine.worker.mjs`](./engine.worker.mjs) | 端末内LLMへの接続、記事を使った回答、仕草・音声処理 |
+| [`qiita-lookup.mjs`](./qiita-lookup.mjs) | 雑談と検索の振り分け、検索語の抽出、Qiita REST API、出典の検査 |
+| [`qiita-graph.mjs`](./qiita-graph.mjs) | LangChainの検索ツール定義と、LangGraphの回答／根拠なしの分岐 |
+| [`scripts/build-qiita.mjs`](./scripts/build-qiita.mjs)・[`tests/qiita.test.mjs`](./tests/qiita.test.mjs) | ブラウザ版のビルド、検索・分岐・エラー時のテスト |
 | [`avatar-stage.mjs`](./avatar-stage.mjs)・[`avatar-motion.mjs`](./avatar-motion.mjs) | モデル表示、カメラ、口パク、仕草 |
 | [`conversation-motion.mjs`](./conversation-motion.mjs) | モーションの選択肢と簡易判定 |
 | [`about.html`](./about.html)・[`LICENSE-ASSET.md`](./LICENSE-ASSET.md) | 公開用の説明、素材の出典 |
+
+## Qiita検索の図解
+
+![質問を雑談と技術検索に振り分け、LangChainのQiita検索をLangGraphから実行する流れ](./docs/qiita-flow.svg)
+
+| 入力の例 | 動作 |
+| --- | --- |
+| 「おはよう」 | Qiitaには通信せず、端末内LLMが返事を書く |
+| 「LangGraphで承認待ちってどう作る？」 | 技術語を抽出して検索し、関連する記事を根拠に返信 |
+| 続けて「Pythonだと？」 | 直前に検索した技術名を引き継いで検索 |
+| 入力欄に「FastAPI CORS」と入れて **Qiitaで調べる** | 自動判定を待たず、明示的に検索 |
+| 記事なし・通信エラー・上限 | 状況を表示し、必要ならQiitaの検索画面に移動できる |
+
+### 実装を読む順番
+
+1. [`chat.mjs`](./chat.mjs) の `talk()` が入力を受け取ります。文字、音声、手動検索で入口を共有し、履歴に回答とリンクを追加します。
+2. [`qiita-lookup.mjs`](./qiita-lookup.mjs) の `searchPlan()` が検索の要否を決めます。自動では質問らしい文から対象技術名を抽出。明示検索では入力欄の検索語を使います。
+3. [`qiita-graph.mjs`](./qiita-graph.mjs) の `makeQiitaGraph()` で、LangChainの `tool()` に入力の型と実処理を指定します。LangGraphの `StateGraph` が検索結果に応じて「回答」「根拠なし／エラー」に分けます。LLMに行き先を選ばせる構成ではありません。
+4. [`engine.worker.mjs`](./engine.worker.mjs) の `technical` 処理が候補記事の抜粋からブラウザ内で回答します。画面に出る出典リンクは、モデルが書いたURLではなくAPI結果の公開Qiita記事（最大3件）です。音声ではリンクを読み上げません。
+
+### 通信・上限
+
+- 検索時だけ [Qiita API v2](https://qiita.com/api/v2/docs#get-apiv2items) を認証なしで利用します。未認証の場合、上限は同一IPあたり毎時60リクエストです。
+- 自動検索では検索語だけ、明示検索では入力した検索語をQiitaに送ります。会話履歴と録音は送信しません。回答の生成は端末内です。
+- 技術名が拾えない質問は「Qiitaで調べる」を使ってください。Qiitaの記事は第三者の解説なので、実装に使うときは出典や公式ドキュメントも確認してください。
+
+### ビルドとテスト
+
+普段はビルド済みモジュールを配信するため、GitHub PagesにNode.jsやAPIキーは必要ありません。Qiitaの処理は最初の検索時に読み込みます。依存関係と[ライセンス](./QIITA-THIRD-PARTY-NOTICES.txt)はリポジトリで確認できます。
+
+```sh
+npm ci
+npm run build:qiita
+npm test
+python3 -m http.server 8080
+```
+
+`npm test` はQiitaの応答とLLMをテストデータに置き換え、実際のLangChainツールとLangGraphの分岐を検証します。

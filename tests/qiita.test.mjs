@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {searchPlan,searchQiita} from '../qiita-lookup.mjs';
+import {makeQiitaGraph} from '../qiita-graph.mjs';
+const article={title:'LangGraphの承認待ち',url:'https://qiita.com/example/items/a123',tags:[{name:'LangGraph'}],body:'# 承認待ちの実装\ninterruptで停止。'};
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status});
+test('雑談は検索しない。技術・明示・直前参照を区別',()=>{
+ assert.deepEqual(searchPlan('おはよう！'),{route:'chat'});
+ assert.deepEqual(searchPlan('Python最高'),{route:'chat'});
+ assert.equal(searchPlan('LangGraphで承認待ちってどう作る？').query,'LangGraph 承認待ち');
+ assert.equal(searchPlan('テスト駆動開発',{force:true}).query,'テスト駆動開発');
+ assert.equal(searchPlan('Qiitaで調べて LangGraph').query,'LangGraph');
+ assert.equal(searchPlan('Pythonだと？',{previous:['LangGraph','承認待ち']}).query,'LangGraph 承認待ち Python');
+});
+test('技術質問の個人文脈は送らず、明らかな秘密情報を含む明示検索は停止',()=>{
+ assert.equal(searchPlan('うちの田中さん向けの LangGraph はどう使う？').query,'LangGraph');
+ assert.equal(searchPlan('LangGraph taro@example.com',{force:true}).route,'blocked');
+ assert.equal(searchPlan('https://example.test/a',{force:true}).route,'blocked');
+});
+test('APIから関係のある公開Qiita記事だけを取得。cookie送信なし',async()=>{
+ let calls=0;
+ const rows=await searchQiita('LangGraph',{fetchImpl:async(url,opts)=>{
+  calls++;assert.equal(url.origin,'https://qiita.com');assert.equal(url.searchParams.get('query'),'LangGraph');
+  assert.equal(opts.credentials,'omit');assert.equal(opts.referrerPolicy,'no-referrer');
+  return json([article,{...article,url:'https://evil.test/test'},{...article,url:'https://qiita.com/x/items/aa',private:true},{...article},{title:'別の話題',url:'https://qiita.com/x/items/ab',body:'おはよう'}]);
+ }});
+ assert.equal(calls,1);assert.equal(rows.length,1);assert.equal(rows[0].url,article.url);
+});
+test('実ライブラリのworkflowで検索→根拠つき回答',async()=>{
+ const steps=[];
+ const graph=makeQiitaGraph({fetchImpl:async()=>json([article]),onStep:s=>steps.push(s),summarize:async(q,sources)=>{assert.equal(sources[0].url,article.url);return 'interruptで停止します。'}});
+ const result=await graph.invoke({query:'LangGraph',question:'仕組みは？',sources:[]});
+ assert.deepEqual(steps,['search','answer']);assert.equal(result.outcome,'answered');assert.equal(result.answer,'interruptで停止します。');
+});
+for(const status of [200,429,401]){
+ test(`空またはHTTP ${status}では生成しない`,async()=>{
+  const graph=makeQiitaGraph({fetchImpl:async()=>json([],status),summarize:()=>assert.fail('no evidence')});
+  const result=await graph.invoke({query:'LangGraph',question:'仕組みは？',sources:[]});
+  assert.equal(result.outcome,status===200?'empty':status===429?'rate-limit':'unavailable');
+  assert.ok(result.answer);
+ });
+}
+test('生成エラーでも出典を残す',async()=>{
+ const graph=makeQiitaGraph({fetchImpl:async()=>json([article]),summarize:()=>{throw Error('model unavailable')}});
+ const result=await graph.invoke({query:'LangGraph',question:'仕組みは？',sources:[]});
+ assert.equal(result.outcome,'links-only');assert.equal(result.sources[0].url,article.url);
+});

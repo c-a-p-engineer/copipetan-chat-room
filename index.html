@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
-<link rel="stylesheet" href="./room.css?v=10">
+<link rel="stylesheet" href="./room.css?v=12">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -50,7 +50,8 @@
     <div class="transcript">
       <div class="transcript-head">
         <h2 id="historyTitle">会話の履歴</h2>
-        <button type="button" class="jump" id="jumpLatest" hidden>最新へ ↓</button>
+        <div class="transcript-actions"><button type="button" class="jump" id="jumpLatest" hidden>最新へ ↓</button>
+          <a class="github-info transcript-github" href="https://github.com/c-a-p-engineer/copipetan-chat-room#readme" target="_blank" rel="noopener" aria-label="GitHubで実装と図解を見る（新しいタブ）" title="GitHubで実装と図解を見る">GitHub ↗</a></div>
       </div>
       <div id="log" class="log" role="log" aria-live="polite" aria-labelledby="historyTitle" tabindex="0">
         <p class="message robot"><b class="sender">こぴぺたん</b><span class="body">こんにちは。文字でも、マイクでも話しかけてね。</span></p>
@@ -63,6 +64,8 @@
 
     <div class="compose">
       <div class="compose-status">
+        <button type="button" id="qiitaSearch" class="qiita-search" aria-describedby="qiitaHelp">Qiitaで調べる</button>
+        <span class="sr-only" id="qiitaHelp">入力欄の検索語をQiitaに送ります。</span>
         <p class="status" id="note" role="status" aria-live="polite" tabindex="-1">文字かマイクで話しかけてね。</p>
         <button type="button" id="speechStop" class="speech-stop" aria-label="読み上げを止める" hidden><span aria-hidden="true">■</span> 読み上げ停止</button>
       </div>
@@ -111,7 +114,7 @@
   </dialog>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
-<script type="module" src="./chat.mjs?v=9"></script>
+<script type="module" src="./chat.mjs?v=10"></script>
 <script type="module" src="./avatar-stage.mjs?v=9"></script>
 </body>
 </html>

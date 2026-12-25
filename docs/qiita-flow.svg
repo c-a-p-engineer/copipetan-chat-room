@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 581" role="img" aria-labelledby="title desc">
+  <title id="title">こぴぺたん会話室の Qiita 検索</title>
+  <desc id="desc">ブラウザ内で会話と技術質問を振り分ける。技術質問や手動検索では、LangGraphがLangChainのQiita検索ツールを呼ぶ。外へ出るのは検索語だけ。記事があればchibi-llmがブラウザ内で回答し、検索結果の記事リンクを付ける。なければ理由を表示する。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path fill="#596c86" d="M1 1l7 4-7 4z"/></marker>
+    <marker id="green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path fill="#227350" d="M1 1l7 4-7 4z"/></marker>
+    <style>.t{font-family:system-ui,"Noto Sans CJK JP",sans-serif;fill:#16273f}.head{font-size:25px;font-weight:750}.section{font-size:15px;font-weight:750}.big{font-size:19px;font-weight:750}.s{font-size:15px;fill:#344960}.muted{font-size:13px;fill:#3f556f}.center{text-anchor:middle}.line{stroke:#596c86;stroke-width:2;fill:none;marker-end:url(#arrow)}.net{stroke:#227350;stroke-width:2;fill:none;stroke-dasharray:6 4;marker-end:url(#green)}</style>
+  </defs>
+  <rect x="1" y="1" width="838" height="579" rx="23" fill="#f8fbff" stroke="#c7d5e4"/>
+  <text x="25" y="39" class="t head">こぴぺたん会話室：Qiita検索の流れ</text>
+  <rect x="20" y="59" width="580" height="479" rx="16" fill="#eef4fc" stroke="#b5c8df"/>
+  <text x="39" y="89" class="t section">ブラウザ内｜判定・要約・履歴</text>
+  <rect x="186" y="104" width="249" height="56" rx="11" fill="#fff" stroke="#a3b8d2"/>
+  <text x="310" y="128" class="t big center">質問する</text><text x="310" y="148" class="t s center">文字・マイク ／「Qiitaで調べる」</text>
+  <path class="line" d="M310 160v17"/>
+  <rect x="206" y="178" width="208" height="53" rx="11" fill="#fff" stroke="#a3b8d2"/>
+  <text x="310" y="201" class="t big center">検索する？</text><text x="310" y="220" class="t s center">技術用語と質問文を判定</text>
+  <path class="line" d="M206 205H110v57"/>
+  <text x="153" y="196" class="t muted center">雑談</text>
+  <rect x="35" y="263" width="150" height="61" rx="11" fill="#fff" stroke="#a3b8d2"/>
+  <text x="110" y="289" class="t big center">通常の返事</text><text x="110" y="311" class="t s center">検索しない</text>
+  <path class="line" d="M310 231v53"/>
+  <text x="321" y="247" class="t muted">技術の質問・手動検索</text>
+  <rect x="202" y="253" width="382" height="267" rx="13" fill="#f3eeff" stroke="#ad9bd9"/>
+  <text x="214" y="275" class="t section" fill="#54399a">LangGraph｜検索後の分岐</text>
+  <path class="line" d="M310 248v39"/>
+  <rect x="222" y="288" width="340" height="56" rx="11" fill="#fff" stroke="#ad9bd9"/>
+  <text x="392" y="311" class="t big center">LangChain｜検索ツール</text><text x="392" y="332" class="t s center">関連する公開記事を取得</text>
+  <rect x="631" y="258" width="184" height="99" rx="12" fill="#e7f8ef" stroke="#80b599"/>
+  <text x="723" y="289" class="t big center">Qiita API</text><text x="723" y="314" class="t s center">公開記事の検索</text><text x="723" y="337" class="t muted center">キー不要</text>
+  <path class="net" d="M562 304h68"/><path class="net" d="M631 332h-68"/>
+  <text x="723" y="383" class="t s center">送信するのは検索語だけ</text>
+  <path class="line" d="M392 344v18H300v32"/><path class="line" d="M392 344v18h93v32"/>
+  <text x="299" y="384" class="t muted center">関連あり</text><text x="490" y="384" class="t muted center">根拠なし・通信エラー</text>
+  <rect x="219" y="395" width="164" height="98" rx="11" fill="#fff" stroke="#ad9bd9"/>
+  <text x="301" y="424" class="t big center">chibi-llm</text><text x="301" y="448" class="t s center">記事をもとに返答</text><text x="301" y="470" class="t s center">元のリンクを表示</text>
+  <rect x="404" y="395" width="164" height="98" rx="11" fill="#fff" stroke="#ad9bd9"/>
+  <text x="486" y="424" class="t big center">理由を表示</text><text x="486" y="448" class="t s center">知ったふりしない</text><text x="486" y="470" class="t s center">検索ページへ案内</text>
+  <text x="26" y="563" class="t muted">会話履歴・音声・要約処理はQiitaに送らず、ブラウザ側に残す。</text>
+</svg>

@@ -29,6 +29,7 @@ dl{margin:0}dt{font-weight:650;margin-top:.7rem}dd{margin:0;color:#ded2e8}
 <dt>chibi-llm</dt><dd>返事の生成・仕草の判定 · <a href="https://github.com/simulacra-inc/chibi-llm/blob/main/LICENSE" aria-label="chibi-llm のライセンス：Apache-2.0">Apache-2.0</a></dd>
 <dt>chibi-asr</dt><dd>音声入力の文字起こし · <a href="https://github.com/simulacra-inc/chibi-asr/blob/main/LICENSE" aria-label="chibi-asr のライセンス：Apache-2.0">Apache-2.0</a></dd>
 <dt>chibi-tts</dt><dd>返事の読み上げ · <a href="https://github.com/simulacra-inc/chibi-tts/blob/main/LICENSE" aria-label="chibi-tts のライセンス：Apache-2.0">Apache-2.0</a></dd>
+<dt>LangChain / LangGraph</dt><dd>Qiita検索の道具と処理の分岐 · <a href="https://github.com/langchain-ai/langgraphjs">MIT・ソース</a></dd>
 <dt>chibi-yomi</dt><dd>読み上げ用の読み・アクセント · <a href="https://github.com/simulacra-inc/chibi-yomi/blob/main/LICENSE" aria-label="chibi-yomi のライセンス：Apache-2.0">Apache-2.0</a></dd></dl>
 </section>
 <section aria-labelledby="credits"><h2 id="credits">キャラクター素材</h2>
@@ -37,7 +38,7 @@ dl{margin:0}dt{font-weight:650;margin-top:.7rem}dd{margin:0;color:#ded2e8}
 <p class="license-note">会話室の独自コードとオリジナル素材には、別途の再利用ライセンスを設定していません。上の条件は、それぞれの依存ライブラリ・モデル・素体に適用されます。</p>
 </section>
 <section aria-labelledby="privacy"><h2 id="privacy">通信と保存</h2>
-<p>会話・文字起こし・読み上げはブラウザ内で処理します。入力した文章や録音を会話用のサーバーに送る仕組みはありません。ライブラリとAIモデルの取得には、初回やキャッシュがないときに外部通信が発生します。</p>
+<p>会話・文字起こし・読み上げはブラウザ内で処理します。音声と会話履歴は端末から送信しません。技術質問の検索では抽出した技術語を、明示検索では入力した検索語をQiitaに送ります。ライブラリとAIモデルの取得には、初回やキャッシュがないときに外部通信が発生します。</p>
 <p>会話履歴はページを離れると消えます。音声・アバター・画角などの設定は使っているブラウザに保存されます。3D非対応環境では静止画になります。</p>
 </section>
 </main>

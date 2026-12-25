@@ -97,7 +97,7 @@
 1. [`chat.mjs`](./chat.mjs) の `talk()` が入力を受け取ります。文字、音声、手動検索で入口を共有し、履歴に回答とリンクを追加します。
 2. [`qiita-lookup.mjs`](./qiita-lookup.mjs) の `searchPlan()` が検索の要否を決めます。自動では技術名だけの入力や技術的な質問から、辞書にある技術名を抽出します。明示検索では入力欄の検索語を使います。
 3. [`qiita-graph.mjs`](./qiita-graph.mjs) の `makeQiitaGraph()` で、LangChainの `tool()` に入力の型と実処理を指定します。LangGraphの `StateGraph` が検索結果に応じて「回答」「根拠なし／エラー」に分けます。LLMに行き先を選ばせる構成ではありません。
-4. [`engine.worker.mjs`](./engine.worker.mjs) の `technical` 処理が候補記事の抜粋からブラウザ内で回答します。画面に出る出典リンクは、モデルが書いたURLではなくAPI結果の公開Qiita記事（最大3件）です。音声ではリンクを読み上げません。
+4. [`engine.worker.mjs`](./engine.worker.mjs) の `technical` 処理が候補記事の抜粋からブラウザ内で回答します。たとえば「PHP Laravel」で検索すると、関連する異なる記事を最大3件、回答より先に表示します。2件なら「Qiitaの関連記事（2件）」と実数を表示し、無関係な記事で埋めません。リンクはモデルが書いたURLではなく、APIが返した公開記事です。音声ではリンクを読み上げません。
 
 ### 通信・上限
 

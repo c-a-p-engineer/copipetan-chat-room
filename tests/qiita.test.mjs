@@ -84,3 +84,64 @@ test('会話との区別、個人文脈除去、技術的な質問と明示検�
  assert.equal(searchPlan('Qiitaで調べて PHP Laravel',{auto:false}).query,'PHP Laravel');
  assert.equal(searchPlan('PHP Laravel taro@example.test',{force:true}).route,'blocked');
 });
+
+const mixedSearchRows=()=>{
+ const relevant=(id,title,body='PHP LaravelではキューとDB接続を設定する。')=>({title,url:`https://qiita.com/dev/items/${id}`,tags:[{name:'PHP'},{name:'Laravel'}],body});
+ const irrelevant=Array.from({length:7},(_,i)=>({title:'AWSの話 '+i,body:'PHP Laravelはこの記事の対象ではない。',tags:[{name:'AWS'}],url:`https://qiita.com/irrelevant/items/99${i}`}));
+ return [
+  relevant('110','PHP Laravelでキューを使う'),
+  ...irrelevant,
+  {title:'PHPの話',body:'Laravelはこの記事の対象ではない。',tags:[{name:'PHP'}],url:'https://qiita.com/dev/items/d00'},
+  relevant('111','LaravelのDB設定','はじめに。'.repeat(150)+'PHP LaravelのDB接続を調整する方法。'.repeat(12)),
+  {...relevant('110','別の著者名に見える同じ記事'),url:'https://qiita.com/renamed/items/110/?utm_source=test'},
+  ...irrelevant.slice(1,5),
+  relevant('112','LaravelでPHPの認証を試す'),
+  {...relevant('113','非公開項目'),private:true},
+  {...relevant('114','別ドメイン'),url:'https://example.test/dev/items/114'},
+ ];
+};
+test('旧8件では1記事、新しい候補上限なら関連する別記事を1回のGETで3件',async()=>{
+ const rows=mixedSearchRows();
+ const old=await searchQiita('PHP Laravel',{fetchImpl:async()=>json(rows.slice(0,8))});
+ assert.equal(old.length,1);
+ let requests=0;
+ const result=await searchQiita('PHP Laravel',{fetchImpl:async(url,opts)=>{
+   requests++;assert.equal(url.searchParams.get('per_page'),'24');assert.equal(url.searchParams.get('query'),'PHP Laravel');
+   assert.equal(opts.credentials,'omit');return json(rows);
+ }});
+ assert.equal(requests,1);
+ assert.deepEqual(result.map(x=>x.url).sort(),['110','111','112'].map(id=>'https://qiita.com/dev/items/'+id));
+ assert.match(result.find(x=>x.url.endsWith('/111')).summary,/PHP LaravelのDB接続/);
+});
+test('同じ記事の別URLと無関係な件数の水増しを避ける',async()=>{
+ const data=[
+  {title:'LaravelのPHP設定',body:'PHP Laravelの設定を説明。',url:'https://qiita.com/dev/items/110/'},
+  {title:'LaravelのPHP設定',body:'PHP Laravelの設定を説明。',url:'https://qiita.com/othername/items/110?share=true'},
+  {title:'PHPの型',body:'Laravelにも言及。PHPの型を解説。',tags:[{name:'PHP'}],url:'https://qiita.com/dev/items/111'},
+  {title:'LaravelとGo',body:'Go用の実装を解説。',tags:[{name:'Laravel'}],url:'https://qiita.com/dev/items/112'},
+ ];
+ const result=await searchQiita('PHP Laravel',{fetchImpl:async()=>json(data)});
+ assert.equal(result.length,1);
+ assert.equal(result[0].url,'https://qiita.com/dev/items/110');
+});
+test('記事が3件ある場合は回答生成が終わる前に検索結果を渡す',async()=>{
+ let resume, got;
+ const gate=new Promise(r=>{resume=r}), announced=new Promise(r=>{got=r});
+ const graph=makeQiitaGraph({fetchImpl:async()=>json(mixedSearchRows()),onSources:got,
+    summarize:async()=>{await gate;return '答えです';}});
+ const pending=graph.invoke({query:'PHP Laravel',question:'PHP Laravel',sources:[]});
+ const sources=await announced;assert.equal(sources.length,3);
+ resume();
+ assert.equal((await pending).answer,'答えです');
+});
+
+test('同じフレームワークの記事は言語名の省略を許すが、別言語版は混ぜない',async()=>{
+ const rows=[
+   {title:'Laravelのページ分割',body:'Laravelでページを切り替える手順。',url:'https://qiita.com/dev/items/121'},
+   {title:'PHP LaravelのWebページ',body:'PHP Laravelでページを実装します。',url:'https://qiita.com/dev/items/122'},
+   {title:'Go版のLaravel',tags:[{name:'Go'}],body:'Goの実装です。',url:'https://qiita.com/dev/items/123'},
+   {title:'Laravel Go 0.5で言語設定',tags:[{name:'Go'},{name:'PHP'},{name:'Laravel'}],body:'Go実装。元のPHP Laravelと比較。',url:'https://qiita.com/dev/items/124'},
+ ];
+ const data=await searchQiita('PHP Laravel',{fetchImpl:async()=>json(rows)});
+ assert.deepEqual(data.map(r=>r.url.slice(-3)),['122','121']);
+});

@@ -155,6 +155,9 @@ dialog::backdrop{background:#100a18b0}
 .qiita-search:disabled{opacity:.55;cursor:default}
 .qiita-sources{display:grid;gap:3px;border-top:1px solid #8c72904f;margin-top:5px;padding-top:5px;font-size:.74rem}
 .qiita-sources b{color:#f3c9df}
+.qiita-sources a{display:grid;grid-template-columns:1.15rem minmax(0,1fr);gap:.36rem;align-items:baseline;padding:.27rem .38rem;border-radius:5px;background:#252747;line-height:1.38;min-height:28px}
+.qiita-source-number{font-variant-numeric:tabular-nums;color:#a3efdb;font-weight:700}
+.qiita-sources a:hover{background:#33335d}
 .qiita-sources a,.qiita-search-link{color:#d6d8ff;text-decoration:underline;text-underline-offset:2px}
 #qiitaHelp{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 @media(max-width:360px){.qiita-search{padding-inline:5px;font-size:.68rem}.compose-status{gap:4px}}

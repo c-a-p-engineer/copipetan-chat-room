@@ -1,4 +1,4 @@
-import {searchPlan} from './qiita-lookup.mjs?v=3';
+import {searchPlan} from './qiita-lookup.mjs?v=4';
 import {advanceEmotion,fromClassifier,inspectTurn,requestPerformance,facePreviews} from './avatar-emotion.mjs?v=2';
 import {bindEmotionPanel} from './emotion-panel.mjs?v=2';
 import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles,displayNameFor,customNameFor,setAvatarDisplayName,listenAvatarName} from './avatars.mjs?v=10';
@@ -252,9 +252,12 @@ function queryBadge(entry,query,kind){
 function addSources(entry,sources){
  if(!sources.length)return;
  const list=document.createElement('span');list.className='qiita-sources';
- const label=document.createElement('b');label.textContent='Qiitaの参考記事';list.append(label);
- for(const {url,title} of sources){
-  const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=title;list.append(link);
+ const label=document.createElement('b');label.textContent=`Qiitaの関連記事（${sources.length}件）`;list.append(label);
+ for(const [i,{url,title}] of sources.entries()){
+  const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  const number=document.createElement('span');number.className='qiita-source-number';number.textContent=String(i+1);number.setAttribute('aria-hidden','true');
+  const text=document.createElement('span');text.textContent=title;
+  link.append(number,text);list.append(link);
  }
  entry.after(list);scrollLatest();
 }
@@ -283,19 +286,19 @@ async function talk(raw,{fromMic=false,forceQiita=false}={}){
      technology=plan.keywords;
      setNote('Qiitaで参考記事を探しています…','paused');
      try{
-       const {makeQiitaGraph}=await import('./qiita-graph.bundle.mjs?v=2');
+       const {makeQiitaGraph}=await import('./qiita-graph.bundle.mjs?v=3');
        const graph=makeQiitaGraph({
          fetchImpl:(url,options)=>{
            queryBadge(entry,url.searchParams.get('query')??'',plan.manual?'手動':'自動');
            return fetch(url,options);
          },
+         onSources:sources=>addSources(entry,sources),
          onStep:step=>{if(step==='answer')setNote('参考記事をもとに返事を作っています…','paused')},
          summarize:(question,sources,query)=>call('technical',{question,query,sources:sources.map(({title,summary})=>({title,summary}))}),
        });
        const result=await graph.invoke({query:plan.query,question:t,sources:[]});
        answer=result.answer;
        if(result.outcome==='answered')readyLlm=true;
-       addSources(entry,result.sources);
        if(!result.sources.length)searchResultLink(entry,plan.query);
      }catch(e){
        console.warn(e);answer='Qiita検索を起動できませんでした。下のリンクから検索できます。';searchResultLink(entry,plan.query);

@@ -11,7 +11,7 @@ const State=Annotation.Root({
   outcome:Annotation(),
 });
 
-export function makeQiitaGraph({fetchImpl,summarize,onStep=()=>{}}){
+export function makeQiitaGraph({fetchImpl,summarize,onStep=()=>{},onSources=()=>{}}){
   const qiita=tool(async({query})=>JSON.stringify(await searchQiita(query,{fetchImpl})),{
     name:'search_qiita',description:'Search public Qiita articles by technical keywords.',
     schema:z.object({query:z.string().min(1).max(100)}),
@@ -21,6 +21,7 @@ export function makeQiitaGraph({fetchImpl,summarize,onStep=()=>{}}){
       onStep('search');
       try{
         const sources=JSON.parse(await qiita.invoke({query}));
+        onSources(sources);
         return {sources,outcome:sources.length?'found':'empty'};
       }catch(error){return {sources:[],outcome:error?.message==='rate-limit'?'rate-limit':'unavailable'}}
     })

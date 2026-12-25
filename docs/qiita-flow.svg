@@ -32,8 +32,8 @@
 
   <path d="M235 277v18h-98v24" class="arrow"/>
   <rect x="43" y="319" width="188" height="58" rx="10" class="box"/>
-  <text x="137" y="344" class="label center">通常の返事</text>
-  <text x="137" y="366" class="detail center">雑談・検索しない場合</text>
+  <text x="137" y="342" class="label center">通常の返事</text>
+  <text x="137" y="368" class="detail center">雑談・検索しない場合</text>
   <text x="322" y="345" class="detail" text-anchor="end">検索する</text>
 
   <rect x="38" y="390" width="394" height="255" rx="13" fill="#f3eeff" stroke="#a996d6"/>
@@ -47,8 +47,7 @@
   <text x="570" y="382" class="group center">外部サービス</text>
   <text x="570" y="407" class="detail center">検索語だけ送信</text>
   <text x="570" y="450" class="label center">Qiita API</text>
-  <text x="570" y="476" class="body center">公開記事</text>
-  <text x="570" y="499" class="detail center">APIキー不要</text>
+  <text x="570" y="483" class="detail center">APIキー不要</text>
   <path d="M415 452h85" class="api"/>
   <path d="M500 486h-85" class="api"/>
 
@@ -56,11 +55,10 @@
   <path d="M236 524h95v26" class="arrow"/>
   <rect x="53" y="550" width="176" height="76" rx="10" class="step"/>
   <text x="141" y="580" class="label center">記事あり</text>
-  <text x="141" y="599" class="detail center">chibi-llmで回答</text>
-  <text x="141" y="618" class="detail center">記事リンクを表示</text>
+  <text x="141" y="609" class="detail center">記事リンク付きの回答</text>
   <rect x="243" y="550" width="176" height="76" rx="10" class="step"/>
   <text x="331" y="580" class="label center">記事なし・失敗</text>
-  <text x="331" y="606" class="detail center">理由と検索先を表示</text>
+  <text x="331" y="609" class="detail center">理由と検索先を表示</text>
 
   <text x="25" y="710" class="body">Qiitaに送るのは検索語だけ。</text>
   <text x="25" y="734" class="detail">会話履歴や音声そのものはQiitaへ送りません。</text>

@@ -1,4 +1,4 @@
-import {profiles,selectedAvatar,selectAvatar,listenAvatar} from './avatars.mjs?v=8';
+import {profiles,selectedAvatar,selectAvatar,listenAvatar,displayNameFor,listenAvatarName} from './avatars.mjs?v=9';
 import {bindAvatar} from './avatar-motion.mjs?v=9';
 import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=8';
 
@@ -30,14 +30,14 @@ function showPoster(profile,id,token){
  const target=posterFor(id,preset,profile.poster);
  const stillCurrent=()=>token===serial&&posterRequest===posterSerial&&!active;
  photoResult='loading';describe();
- placeholder.textContent=profile.label;
+ placeholder.textContent=displayNameFor(id);
  if(poster.hidden)placeholder.hidden=false;
  function fetch(path,fallback){
   const picture=new Image();
   picture.onload=()=>{
     if(!stillCurrent())return;
     poster.src=picture.src;
-    poster.alt=profile.label+'の'+(fallback?'通常':cameraPresets[preset].label)+'の静止画';
+    poster.alt=displayNameFor(id)+'の'+(fallback?'通常':cameraPresets[preset].label)+'の静止画';
     placeholder.hidden=true;poster.hidden=false;
     photoResult=fallback?'original':'matched';describe();
   };
@@ -132,9 +132,15 @@ function detach(){
  const canvas=stage.querySelector('canvas');
  if(canvas)canvas.hidden=true;
 }
+function syncName(id){
+ const name=displayNameFor(id);
+ badge.textContent=placeholder.textContent=name;
+ poster.alt=name+'の静止画';
+ stage.setAttribute('aria-label',name+'の表示');
+}
 async function showAvatar(id){
  const p=profiles[id],token=++serial;
- detach(); badge.textContent=p.label;stage.setAttribute('aria-label',p.label+'の表示');
+ detach();syncName(id);
  selection.value=id;
  mode='loading';poster.hidden=true;
  showPoster(p,id,token);
@@ -170,4 +176,5 @@ for(const button of cameraButtons)button.addEventListener('click',()=>{
 syncCameraControls();
 selection.addEventListener('change',()=>selectAvatar(selection.value));
 listenAvatar(showAvatar);
+listenAvatarName(id=>{if(id===selectedAvatar())syncName(id)});
 void showAvatar(selectedAvatar());

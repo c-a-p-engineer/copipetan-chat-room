@@ -1,6 +1,6 @@
-import {searchPlan} from './qiita-lookup.mjs?v=1';
+import {searchPlan} from './qiita-lookup.mjs?v=2';
 import {fallbackReaction, parseReaction} from './conversation-motion.mjs?v=9';
-import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles} from './avatars.mjs?v=8';
+import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles,displayNameFor,customNameFor,setAvatarDisplayName,listenAvatarName} from './avatars.mjs?v=9';
 const $=x=>document.querySelector(x), log=$('#log'), words=$('#words'), voice=$('#voices'), note=$('#note'), mic=$('#mic'), form=$('#talk'), submit=form.querySelector('button[type=submit]'), micLabel=$('#micLabel'), latest=$('#latest');
 const voiceOn=$('#voiceOn'), voiceState=$('#voiceState'), starter=$('#starter'), jump=$('#jumpLatest'), settings=$('#settings'), speechStop=$('#speechStop');
 const micStates={
@@ -41,10 +41,41 @@ words.addEventListener('focus',syncViewport);
 words.addEventListener('blur',()=>setTimeout(syncViewport,0));
 syncViewport();
 try{voiceOn.checked=localStorage.getItem('mascot-sound')!=='off'}catch{}
+const avatarName=$('#avatarName'), avatarNameReset=$('#avatarNameReset');
+const latestSpeaker=$('#latestSpeaker'), greetingSpeaker=$('#greetingSpeaker');
+const welcomeText=latest.textContent;
+let greetingOpen=true, latestAvatar=selectedAvatar();
+function syncNameControls(){
+ avatarName.value=customNameFor();
+ avatarName.placeholder=profiles[selectedAvatar()].label;
+ avatarNameReset.disabled=!customNameFor();
+}
+function refreshWelcome(){
+ latestAvatar=selectedAvatar();
+ latestSpeaker.textContent=displayNameFor();
+ latest.textContent=welcomeText;
+ if(greetingOpen)greetingSpeaker.textContent=displayNameFor();
+}
+refreshWelcome();
+syncNameControls();
+avatarName.addEventListener('input',event=>{
+ if(event.isComposing)return;
+ setAvatarDisplayName(avatarName.value);
+ avatarNameReset.disabled=!customNameFor();
+});
+avatarName.addEventListener('compositionend',()=>{setAvatarDisplayName(avatarName.value);syncNameControls()});
+avatarName.addEventListener('change',()=>{setAvatarDisplayName(avatarName.value);syncNameControls()});
+avatarNameReset.addEventListener('click',()=>{setAvatarDisplayName('');syncNameControls();avatarName.focus()});
+listenAvatarName(id=>{
+ if(id!==selectedAvatar())return;
+ if(latestAvatar===id)latestSpeaker.textContent=displayNameFor(id);
+ if(greetingOpen)greetingSpeaker.textContent=displayNameFor(id);
+});
 voice.value=voiceFor();
 voice.addEventListener('change',()=>setAvatarVoice(voice.value));
 listenAvatar(()=>{
  voice.value=voiceFor();
+ syncNameControls();refreshWelcome();
  avatarEpoch++;
  // The text reply already requested will finish; a departed avatar won't speak.
  cancelSpeech('avatar');
@@ -78,11 +109,12 @@ log.addEventListener('scroll',()=>{
  jump.hidden=followLog;
 });
 jump.addEventListener('click',()=>{scrollLatest(true);log.focus({preventScroll:true});});
-function add(sender,body,source=''){
+function add(sender,body,source='',searchMark=''){
  const p=document.createElement('p'),q=document.createElement('b'),msg=document.createElement('span');
  p.className='message '+(source?'self':'robot');
  q.className='sender';q.textContent=sender;
  if(source){const tag=document.createElement('span');tag.className='source';tag.textContent='· '+source;q.append(tag);}
+ if(searchMark){const mark=document.createElement('span');mark.className='qiita-turn-mode';mark.textContent=searchMark;q.append(mark);}
  msg.className='body';msg.textContent=body;p.append(q,msg);log.append(p);
  scrollLatest(Boolean(source));return msg;
 }
@@ -126,7 +158,7 @@ voiceOn.onchange=()=>{
 const Audio=window.AudioContext||window.webkitAudioContext;
 function getWorker(lane){
  if(lane.worker)return lane.worker;
- const worker=new Worker(new URL('./engine.worker.mjs?v=10',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./engine.worker.mjs?v=11',import.meta.url),{type:'module'});
  lane.worker=worker;
  worker.onmessage=({data:{id,result,error}})=>{
   const p=lane.pending.get(id);if(!p)return;
@@ -190,8 +222,21 @@ async function speak(text,selected,token,onStart){
  }
 }
 function resetVad(){pre=[];clip=[];active=false;quiet=0;total=0;voiced=0}
-const qiitaSearch=$('#qiitaSearch');
+const qiitaSearch=$('#qiitaSearch'),qiitaAuto=$('#qiitaAuto'),qiitaAutoLabel=$('#qiitaAutoLabel');
+try{qiitaAuto.checked=localStorage.getItem('mascot-qiita-auto')!=='off'}catch{}
+function syncQiitaAuto(){qiitaAutoLabel.textContent=qiitaAuto.checked?'Qiita 自動 ON':'Qiita 自動 OFF';}
+syncQiitaAuto();
+qiitaAuto.addEventListener('change',()=>{
+ syncQiitaAuto();
+ try{localStorage.setItem('mascot-qiita-auto',qiitaAuto.checked?'on':'off')}catch{}
+});
+const hasSpokenContent=t=>/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t);
 function lockTurn(busy){submit.disabled=busy;qiitaSearch.disabled=busy;}
+function queryBadge(entry,query,kind){
+ const badge=document.createElement('span');badge.className='qiita-query';
+ const value=document.createElement('code');value.textContent=query;
+ badge.append('Qiita 検索語: ',value,'（'+kind+'）');entry.before(badge);scrollLatest();
+}
 function addSources(entry,sources){
  if(!sources.length)return;
  const list=document.createElement('span');list.className='qiita-sources';
@@ -208,21 +253,27 @@ function searchResultLink(entry,query){
  entry.after(link);scrollLatest();
 }
 async function talk(raw,{fromMic=false,forceQiita=false}={}){
- const t=raw.trim();if(!t||turnBusy||(!fromMic&&asrBusy))return;
+ const t=raw.trim();if(!hasSpokenContent(t)||turnBusy||(!fromMic&&asrBusy))return;
+ const auto=qiitaAuto.checked;
  const session=sequence,turnAvatar=selectedAvatar(),turnEpoch=avatarEpoch;
  turnBusy=true;lockTurn(true);resetVad();
- const speaker=turnAvatar==='round'?'こぴぺたん':profiles[turnAvatar].label;
- starter.hidden=true;add('あなた',t,forceQiita?'Qiita':fromMic?'音声':'文字');const entry=add(speaker,'…');let answer='';
+ greetingOpen=false;
+ const speaker=displayNameFor(turnAvatar);
+ starter.hidden=true;add('あなた',t,fromMic?'音声':'文字',forceQiita?'Qiita 手動':auto?'Qiita ON':'Qiita OFF');const entry=add(speaker,'…');let answer='';
  setNote(readyLlm?'返事を考えています…':'初回：会話モデルをダウンロード中…','paused');
  if(turnEpoch===avatarEpoch)window.voxelMotion?.('think');
  try{
-   const plan=searchPlan(t,{force:forceQiita,previous:technology});
+   const plan=searchPlan(t,{force:forceQiita,previous:technology,auto});
    if(plan.route==='search'){
      technology=plan.keywords;
      setNote('Qiitaで参考記事を探しています…','paused');
      try{
-       const {makeQiitaGraph}=await import('./qiita-graph.bundle.mjs?v=1');
+       const {makeQiitaGraph}=await import('./qiita-graph.bundle.mjs?v=2');
        const graph=makeQiitaGraph({
+         fetchImpl:(url,options)=>{
+           queryBadge(entry,url.searchParams.get('query')??'',plan.manual?'手動':'自動');
+           return fetch(url,options);
+         },
          onStep:step=>{if(step==='answer')setNote('参考記事をもとに返事を作っています…','paused')},
          summarize:(question,sources,query)=>call('technical',{question,query,sources:sources.map(({title,summary})=>({title,summary}))}),
        });
@@ -237,10 +288,11 @@ async function talk(raw,{fromMic=false,forceQiita=false}={}){
    }else if(plan.route==='blocked'||plan.route==='missing'){
      answer=plan.route==='blocked'?'URLやトークン、メールアドレスを除き、公開してよい技術名だけで検索してください。':'調べたい技術名を入力してください。';
    }else{
-     answer=(await call('chat',{profileId:turnAvatar,messages:[...memory,{role:'user',content:t}]})).trim();
+     answer=(await call('chat',{profileId:turnAvatar,displayName:speaker,messages:[...memory,{role:'user',content:t}]})).trim();
      readyLlm=true;
    }
-   setEntry(entry,answer);latest.textContent=answer;$('#latestSpeaker').textContent=speaker;
+   setEntry(entry,answer);
+   if(turnEpoch===avatarEpoch){latestAvatar=turnAvatar;latest.textContent=answer;latestSpeaker.textContent=displayNameFor(turnAvatar);}
    memory=[...memory,{role:'user',content:t},{role:'assistant',content:answer}].slice(-8);
    let cue=fallbackReaction(t,answer), reacted=false;
    const safeTurn=()=>turnEpoch===avatarEpoch&&(!fromMic||session===sequence);
@@ -273,7 +325,7 @@ function as16(buffers){
 }
 async function take(buffers){
  const token=sequence,pcm=as16(buffers);asrBusy=true;lockTurn(true);setNote('聞いた言葉を文字にしています…','recognizing');
- try{const t=await call('asr',{pcm},[pcm.buffer]);if(token!==sequence||!live)return;if(t?.trim())await talk(t,{fromMic:true});else setNote('聞き取れませんでした。もう一度どうぞ。')}
+ try{const t=await call('asr',{pcm},[pcm.buffer]);if(token!==sequence||!live)return;if(t&&hasSpokenContent(t))await talk(t,{fromMic:true});else setNote('聞き取れませんでした。もう一度どうぞ。')}
  catch(e){console.warn(e);if(token===sequence&&live)setNote('音声認識に失敗しました。文字入力は使えます。')}
  finally{asrBusy=false;lockTurn(turnBusy);if(live&&!turnBusy)syncMic('ready');dropUntil=performance.now()+250;resetVad()}
 }

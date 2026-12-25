@@ -45,3 +45,21 @@ test('生成エラーでも出典を残す',async()=>{
  const result=await graph.invoke({query:'LangGraph',question:'仕組みは？',sources:[]});
  assert.equal(result.outcome,'links-only');assert.equal(result.sources[0].url,article.url);
 });
+
+test('AWS単体は自動検索、OFFでは明示したときだけ検索',()=>{
+ assert.equal(searchPlan('AWS').query,'AWS');
+ assert.equal(searchPlan('AWS').manual,false);
+ assert.equal(searchPlan('AWS',{auto:false}).route,'chat');
+ assert.equal(searchPlan('AWS',{auto:false,force:true}).manual,true);
+ assert.equal(searchPlan('AWSをQiitaで調べて',{auto:false}).manual,true);
+ assert.equal(searchPlan('。').route,'chat');
+ assert.equal(searchPlan('go').route,'chat');
+});
+
+test('カタカナの音声表記を正式名に揃える',()=>{
+ assert.equal(searchPlan('キータで調べて エーダブリューエス',{auto:false}).query,'AWS');
+ assert.equal(searchPlan('きーたで検索して ドッカー').query,'Docker');
+ assert.equal(searchPlan('ラングチェインで何できる？').query,'LangChain');
+ assert.equal(searchPlan('キータ').route,'missing');
+ assert.equal(searchPlan('シープラスプラス').route,'chat');
+});

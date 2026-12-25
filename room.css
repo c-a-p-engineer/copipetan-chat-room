@@ -160,3 +160,14 @@ dialog::backdrop{background:#100a18b0}
 @media(max-width:360px){.qiita-search{padding-inline:5px;font-size:.68rem}.compose-status{gap:4px}}
 .transcript-actions{display:flex;align-items:center;gap:9px}
 .transcript-github{font-size:.68rem;line-height:1.2;white-space:nowrap;padding:5px 0}
+
+.avatar-name-controls{display:flex;gap:8px;align-items:stretch}
+.avatar-name-controls input{flex:1;min-width:0}
+.avatar-name-controls button{min-height:44px;white-space:nowrap;padding:0 10px;font-size:.82rem}
+.qiita-query{display:block;color:#c9f3e1;font-size:.72rem;margin:2px 0 5px;overflow-wrap:anywhere}
+.qiita-query code{font:inherit;color:#e5fff4;background:#274537;padding:1px 5px;border-radius:4px;white-space:normal}
+
+.qiita-toggle{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:.74rem;color:var(--muted);min-height:30px}
+.qiita-toggle input{width:1em;height:1em;accent-color:var(--mint);margin:0}
+.qiita-turn-mode{margin-left:5px;padding:0 4px;border:1px solid currentColor;border-radius:4px;font-size:.68rem;white-space:nowrap}
+@media(max-width:430px){.compose-status{flex-wrap:wrap}.compose-status .status{flex:1 1 100%;order:1}}

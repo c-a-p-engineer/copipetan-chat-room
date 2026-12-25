@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
-<link rel="stylesheet" href="./room.css?v=12">
+<link rel="stylesheet" href="./room.css?v=14">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -27,7 +27,7 @@
     </div>
   </header>
 
-  <section class="conversation" aria-label="こぴぺたんとの会話">
+  <section class="conversation" aria-label="アバターとの会話">
     <div class="presence">
       <div class="stage" id="stage" aria-label="ルビィの表示">
         <div class="avatar-placeholder" id="avatarPlaceholder" hidden>ルビィ</div>
@@ -42,7 +42,7 @@
         <button type="button" data-view="full" aria-pressed="false" id="fullView">全身</button>
       </div>
       <div class="speech" aria-label="最新の返事">
-        <span class="speaker"><span aria-hidden="true"></span><strong id="latestSpeaker">こぴぺたん</strong></span>
+        <span class="speaker"><span aria-hidden="true"></span><strong id="latestSpeaker">ルビィ</strong></span>
         <p id="latest">こんにちは。文字でも、マイクでも話しかけてね。</p>
       </div>
     </div>
@@ -54,7 +54,7 @@
           <a class="github-info transcript-github" href="https://github.com/c-a-p-engineer/copipetan-chat-room#readme" target="_blank" rel="noopener" aria-label="GitHubで実装と図解を見る（新しいタブ）" title="GitHubで実装と図解を見る">GitHub ↗</a></div>
       </div>
       <div id="log" class="log" role="log" aria-live="polite" aria-labelledby="historyTitle" tabindex="0">
-        <p class="message robot"><b class="sender">こぴぺたん</b><span class="body">こんにちは。文字でも、マイクでも話しかけてね。</span></p>
+        <p class="message robot"><b class="sender" id="greetingSpeaker">ルビィ</b><span class="body">こんにちは。文字でも、マイクでも話しかけてね。</span></p>
       </div>
       <div class="starter" id="starter" aria-label="話しかける例">
         <button type="button" data-prompt="自己紹介して">自己紹介して</button>
@@ -66,6 +66,7 @@
       <div class="compose-status">
         <button type="button" id="qiitaSearch" class="qiita-search" aria-describedby="qiitaHelp">Qiitaで調べる</button>
         <span class="sr-only" id="qiitaHelp">入力欄の検索語をQiitaに送ります。</span>
+        <label class="qiita-toggle"><input type="checkbox" id="qiitaAuto" checked><span id="qiitaAutoLabel">Qiita 自動 ON</span></label>
         <p class="status" id="note" role="status" aria-live="polite" tabindex="-1">文字かマイクで話しかけてね。</p>
         <button type="button" id="speechStop" class="speech-stop" aria-label="読み上げを止める" hidden><span aria-hidden="true">■</span> 読み上げ停止</button>
       </div>
@@ -96,6 +97,12 @@
         <option value="round">マスコットロボ</option>
       </select>
       <p class="setting-note" id="avatarHelp">姿を変えても会話の履歴はそのままです。</p>
+      <label class="setting-field" for="avatarName">表示名</label>
+      <div class="avatar-name-controls">
+        <input type="text" id="avatarName" maxlength="24" autocomplete="off" aria-describedby="avatarNameHelp">
+        <button type="button" id="avatarNameReset">既定に戻す</button>
+      </div>
+      <p class="setting-note" id="avatarNameHelp">アバターごとにこの端末に保存します。空欄なら既定名になります。</p>
       <label class="setting-field" for="voices">このアバターの読み上げ音声</label>
       <select id="voices"><option value="mio">chibi · mio</option><option value="yamato">chibi · yamato</option></select>
       <p class="setting-note">3D表示では、会話に合わせて自動で表情や仕草が変わります。</p>
@@ -114,7 +121,7 @@
   </dialog>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
-<script type="module" src="./chat.mjs?v=10"></script>
-<script type="module" src="./avatar-stage.mjs?v=9"></script>
+<script type="module" src="./chat.mjs?v=12"></script>
+<script type="module" src="./avatar-stage.mjs?v=10"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import {searchPlan} from './qiita-lookup.mjs?v=2';
+import {searchPlan} from './qiita-lookup.mjs?v=3';
 import {advanceEmotion,fromClassifier,inspectTurn,requestPerformance,facePreviews} from './avatar-emotion.mjs?v=2';
 import {bindEmotionPanel} from './emotion-panel.mjs?v=2';
 import {listenAvatar,voiceFor,setAvatarVoice,selectedAvatar,profiles,displayNameFor,customNameFor,setAvatarDisplayName,listenAvatarName} from './avatars.mjs?v=10';

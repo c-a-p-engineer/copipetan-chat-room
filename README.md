@@ -86,6 +86,7 @@
 | 入力の例 | 動作 |
 | --- | --- |
 | 「おはよう」 | Qiitaには通信せず、端末内LLMが返事を書く |
+| 「PHP Laravel」 | 辞書にある技術名を組み合わせて自動検索。`PHP＋Laravel` や `PHPとLaravel` も同じ検索語になる |
 | 「LangGraphで承認待ちってどう作る？」 | 技術語を抽出して検索し、関連する記事を根拠に返信 |
 | 続けて「Pythonだと？」 | 直前に検索した技術名を引き継いで検索 |
 | 入力欄に「FastAPI CORS」と入れて **Qiitaで調べる** | 自動判定を待たず、明示的に検索 |
@@ -94,7 +95,7 @@
 ### 実装を読む順番
 
 1. [`chat.mjs`](./chat.mjs) の `talk()` が入力を受け取ります。文字、音声、手動検索で入口を共有し、履歴に回答とリンクを追加します。
-2. [`qiita-lookup.mjs`](./qiita-lookup.mjs) の `searchPlan()` が検索の要否を決めます。自動では質問らしい文から対象技術名を抽出。明示検索では入力欄の検索語を使います。
+2. [`qiita-lookup.mjs`](./qiita-lookup.mjs) の `searchPlan()` が検索の要否を決めます。自動では技術名だけの入力や技術的な質問から、辞書にある技術名を抽出します。明示検索では入力欄の検索語を使います。
 3. [`qiita-graph.mjs`](./qiita-graph.mjs) の `makeQiitaGraph()` で、LangChainの `tool()` に入力の型と実処理を指定します。LangGraphの `StateGraph` が検索結果に応じて「回答」「根拠なし／エラー」に分けます。LLMに行き先を選ばせる構成ではありません。
 4. [`engine.worker.mjs`](./engine.worker.mjs) の `technical` 処理が候補記事の抜粋からブラウザ内で回答します。画面に出る出典リンクは、モデルが書いたURLではなくAPI結果の公開Qiita記事（最大3件）です。音声ではリンクを読み上げません。
 

@@ -1,4 +1,4 @@
-import {normalizeTechnicalSpeech,technologyKeywords} from './qiita-terms.mjs?v=1';
+import {normalizeTechnicalSpeech,technologyKeywords,isTechnicalTopicList} from './qiita-terms.mjs?v=2';
 const QUESTION = /[?？]|とは|どう|教えて|知りたい|調べ|検索|違い|使い方|手順|設定|方法|できる|出来る|書き方|直し方|なに|何|どっち|エラー/;
 const EXPLICIT = /^\s*(?:Qiita(?:で|から)(?:調べて|調べる|検索して|検索する|検索)[：:\s、]*|\/qiita(?:\s+|$))/i;
 const FOLLOWUP = /^(?:.{0,18}(?:だと[？?]?|の場合[？?]?|だったら[？?]?)|それは[？?]?|どう書く[？?]?)$/;
@@ -10,14 +10,17 @@ export function searchPlan(raw,{force=false,previous=[],auto=true}={}){
   const input=t.replace(/^Qiita[。！？?!]*$/i,'').replace(EXPLICIT,'').replace(/\[.*?\]|\(.*?\)|「[^」]*」/g,' ');
   if(SECRET.test(t))return explicit?{route:'blocked'}:{route:'chat'};
   const words=technologyKeywords(input);
-  const bare=input.trim().replace(/[。！？?!]+$/u,'').trim();
-  const namedTopic=words.length===1&&bare.toLowerCase()===words[0].toLowerCase()&&(!/^go$/i.test(bare)||bare==='Go');
-  if(!explicit&&!((words.length&&QUESTION.test(t))||namedTopic||(previous.length&&FOLLOWUP.test(t))))return {route:'chat'};
+  const namedTopic=isTechnicalTopicList(input);
+  // Pure preferences stay in chat instead of mistaking a question mark for a
+  // request for documentation. A concrete ask (such as "違いを教えて") still routes.
+  const preference=/^(.+?)[はがも\s、,]*(?:好き(?:なの|ですか)?|嫌い(?:なの|ですか)?|最高|いいね)[\s。!！?？]*$/u.exec(input);
+  const social=preference&&isTechnicalTopicList(preference[1]);
+  if(!explicit&&(social||!((words.length&&QUESTION.test(t))||namedTopic||(previous.length&&FOLLOWUP.test(t)))))return {route:'chat'};
   if(FOLLOWUP.test(t)&&previous.length)words.unshift(...previous.slice(0,2));
   const dedup=[...new Map(words.filter(x=>x.toLowerCase()!=='qiita').map(x=>[x.toLowerCase(),x])).values()].slice(0,4);
   // Explicit search intentionally sends the supplied terms, after dropping control characters and common query operators.
   const manual=clean(input.replace(/[^\p{L}\p{N}\s.+#_-]+/gu,' '),75);
-  const query=explicit&&force?manual:(dedup.join(' ')||(explicit?manual:''));
+  const query=explicit&&force&&!namedTopic?manual:(dedup.join(' ')||(explicit?manual:''));
   return query ? {route:'search',query,keywords:dedup,manual:explicit} : {route:'missing'};
 }
 function articleUrl(value){

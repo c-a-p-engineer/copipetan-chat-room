@@ -63,3 +63,24 @@ test('カタカナの音声表記を正式名に揃える',()=>{
  assert.equal(searchPlan('キータ').route,'missing');
  assert.equal(searchPlan('シープラスプラス').route,'chat');
 });
+
+test('PHP Laravelと辞書語だけの組み合わせを正規化して自動検索する',()=>{
+ for(const text of ['PHP Laravel','php laravel','ＰＨＰ　ＬＡＲＡＶＥＬ！','PHP／Laravel','PHP + Laravel','PHPとLaravel','PHP and Laravel','PHP・Laravel','PHP、Laravel','PHPララベル','ピーエイチピーララヴェル']){
+   assert.equal(searchPlan(text).query,'PHP Laravel',text);
+ }
+ assert.equal(searchPlan('Laravel').query,'Laravel');
+ assert.equal(searchPlan('ＡＷＳ').query,'AWS');
+ assert.equal(searchPlan('C++ / C#').query,'C++ C#');
+ assert.equal(searchPlan('Laravel PHP AWS MySQL Docker').query,'Laravel PHP AWS MySQL');
+ assert.equal(searchPlan('PHP/Laravel',{auto:false,force:true}).query,'PHP Laravel');
+});
+test('会話との区別、個人文脈除去、技術的な質問と明示検索',()=>{
+ for(const text of ['PHP Laravel最高','PHPとLaravelが好き？','PHPと','担当は田中さん PHP Laravel','昨日はPHP Laravelやった','I go PHP Laravel','PHP go Laravel','朝に起こして','「PHP Laravel」','PHP Laravel taro@example.test']){
+   assert.equal(searchPlan(text).route,'chat',text);
+ }
+ assert.equal(searchPlan('田中さん向けに PHP Laravel の違いを教えて').query,'PHP Laravel');
+ assert.equal(searchPlan('How do I go from PHP to Laravel?').query,'PHP Laravel');
+ assert.equal(searchPlan('PHP Laravel',{auto:false}).route,'chat');
+ assert.equal(searchPlan('Qiitaで調べて PHP Laravel',{auto:false}).query,'PHP Laravel');
+ assert.equal(searchPlan('PHP Laravel taro@example.test',{force:true}).route,'blocked');
+});

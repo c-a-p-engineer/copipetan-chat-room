@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>こぴぺたん会話室</title>
 <link rel="stylesheet" href="./room.css?v=14">
+<link rel="stylesheet" href="./motion-styles.css?v=1">
 </head>
 <body>
 <main class="room" aria-labelledby="roomName">
@@ -29,11 +30,28 @@
 
   <section class="conversation" aria-label="アバターとの会話">
     <div class="presence">
+      <div class="stage-debug-row" id="stageDebugRow">
       <div class="stage" id="stage" aria-label="ルビィの表示">
         <div class="avatar-placeholder" id="avatarPlaceholder" hidden>ルビィ</div>
         <img id="poster" src="./blonde.png?v=6" alt="ルビィの静止画">
         <span class="avatar-label" id="avatarLabel">ルビィ</span>
         <span class="stage-status" id="stageStatus" role="status">3Dを読み込み中</span>
+      </div>
+      <aside id="emotionDebug" hidden aria-labelledby="emotionHeading">
+        <h2 id="emotionHeading">感情デバッグ（演技）</h2>
+        <svg class="emotion-chart" viewBox="0 0 160 145" aria-hidden="true">
+          <g fill="none" stroke="#776587" stroke-width="1">
+            <path d="M80 23 131 74 80 125 29 74Z M80 40 114 74 80 108 46 74Z M80 57 97 74 80 91 63 74Z M80 23V125 M29 74H131"/>
+          </g>
+          <polygon data-emotion-shape points="80,74 80,74 80,74 80,74" fill="#72cfad70" stroke="#a3efdb" stroke-width="2"/>
+          <g><text x="80" y="16">喜</text><text x="140" y="78">怒</text><text x="80" y="138">哀</text><text x="20" y="78">楽</text></g>
+        </svg>
+        <div class="emotion-values" aria-label="感情値と前のターンからの差">
+          <span data-emotion="joy">喜 0（0）</span><span data-emotion="anger">怒 0（0）</span>
+          <span data-emotion="sadness">哀 0（0）</span><span data-emotion="fun">楽 0（0）</span>
+        </div>
+        <p data-emotion-detail></p><p data-motion-rig></p>
+      </aside>
       </div>
       <div class="camera-presets" id="cameraPresets" role="group" aria-label="カメラの位置">
         <span class="camera-caption" aria-hidden="true">カメラ</span>
@@ -50,7 +68,7 @@
     <div class="transcript">
       <div class="transcript-head">
         <h2 id="historyTitle">会話の履歴</h2>
-        <div class="transcript-actions"><button type="button" class="jump" id="jumpLatest" hidden>最新へ ↓</button>
+        <div class="transcript-actions"><button type="button" id="emotionToggle" aria-controls="emotionDebug" aria-expanded="false">感情デバッグ</button><button type="button" class="jump" id="jumpLatest" hidden>最新へ ↓</button>
           <a class="github-info transcript-github" href="https://github.com/c-a-p-engineer/copipetan-chat-room#readme" target="_blank" rel="noopener" aria-label="GitHubで実装と図解を見る（新しいタブ）" title="GitHubで実装と図解を見る">GitHub ↗</a></div>
       </div>
       <div id="log" class="log" role="log" aria-live="polite" aria-labelledby="historyTitle" tabindex="0">
@@ -112,6 +130,7 @@
           <button type="button" data-motion="wave" disabled>手を振る</button>
           <button type="button" data-motion="nod" disabled>うなずく</button>
           <button type="button" data-motion="happy" disabled>よろこぶ</button>
+          <button type="button" data-motion="dance" disabled>ダンス</button>
         </div>
         <p class="setting-note" id="motionHint" role="status">静止画または3D読み込み中は、動作テストを利用できません。</p>
       </fieldset>
@@ -121,7 +140,7 @@
   </dialog>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/"}}</script>
-<script type="module" src="./chat.mjs?v=12"></script>
-<script type="module" src="./avatar-stage.mjs?v=10"></script>
+<script type="module" src="./chat.mjs?v=13"></script>
+<script type="module" src="./avatar-stage.mjs?v=11"></script>
 </body>
 </html>

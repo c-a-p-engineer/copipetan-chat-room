@@ -1,4 +1,4 @@
-import {bindMascot,poseFor} from './mascot-motion.mjs?v=9';
+import {bindMascot,poseFor} from './mascot-motion.mjs?v=10';
 
 const norm=name=>String(name).toLowerCase().replace(/[^a-z0-9]/g,'');
 const clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
@@ -44,6 +44,14 @@ export function bindAvatar(T,glb,container,kind){
  const arm=human?findNamed(root,['J_Bip_R_UpperArm','RightUpperArm']):findNamed(root,['Shoulder_R']);
  const fore=human?findNamed(root,['J_Bip_R_LowerArm','RightLowerArm']):null;
  const foreRest=fore?.quaternion.clone(),armRest=arm?.quaternion.clone();
+ const otherArm=human?findNamed(root,['J_Bip_L_UpperArm','LeftUpperArm']):findNamed(root,['Shoulder_L']);
+ const otherFore=human?findNamed(root,['J_Bip_L_LowerArm','LeftLowerArm']):null;
+ const otherArmRest=otherArm?.quaternion.clone(),otherForeRest=otherFore?.quaternion.clone();
+ const legs=['R','L'].map(side=>({
+   hip:findNamed(root,human?['J_Bip_'+side+'_UpperLeg']:['Hip_'+side]),
+   knee:findNamed(root,human?['J_Bip_'+side+'_LowerLeg']:['Knee_'+side]),
+ })).map(({hip,knee})=>({hip,knee,hipRest:hip?.quaternion.clone(),kneeRest:knee?.quaternion.clone()}));
+ const bodyRest=container.position.clone(),rotationRest=container.rotation.clone();
  const headRest=head?.quaternion.clone(),jawRest=jaw?.quaternion.clone();
  const rigMouth=channels(root,['aa','A','vrc.v_aa','mouthOpen','Mouth_A','Fcl_MTH_A']);
  const smile=channels(root,['happy','joy','smile','mouthSmile','Fcl_MTH_Joy','Fcl_ALL_Joy']);
@@ -66,9 +74,9 @@ export function bindAvatar(T,glb,container,kind){
   const x=bone.getWorldPosition(new T.Vector3()).x-root.getWorldPosition(new T.Vector3()).x;
   return new T.Vector3(0,0,x<0?-1:1).applyQuaternion(bone.getWorldQuaternion(new T.Quaternion()).invert()).normalize();
  }
- const armAxis=localWorldAxis(arm),foreAxis=localWorldAxis(fore);
+ const armAxis=localWorldAxis(arm),foreAxis=localWorldAxis(fore),otherArmAxis=localWorldAxis(otherArm),otherForeAxis=localWorldAxis(otherFore);
  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
- let mouth=0,start=-10000,mode='nod',last=0;
+ let mouth=0,start=-10000,mode='nod',last=0,gain=1;
  const clips=glb.animations??[];
  const mixer=clips.length?new T.AnimationMixer(root):null;
  const idle=clips.find(c=>/idle|breath/.test(norm(c.name)));
@@ -76,8 +84,10 @@ export function bindAvatar(T,glb,container,kind){
  let lastAction=null,usingWaveClip=false;
  const blinkPeriod=4570;
  return {
-  play(g){
-   mode=g;start=performance.now();
+  capabilities:human?'ルビィ：腕・脚・頭の骨、笑顔・まばたき・口パク。怒り／悲しみの専用モーフなし。'
+    :'グリット：肩・脚・首・顎、発光。顔の表情モーフなし。',
+  play(g,strength=1){
+   mode=g;start=performance.now();gain=clamp(Number.isFinite(strength)?strength:1,0,1.3);
    const clip=clips.find(c=>norm(c.name)===norm(g));
    if(!mixer||!clip){usingWaveClip=false;return;}
    lastAction?.fadeOut(.18);
@@ -88,21 +98,29 @@ export function bindAvatar(T,glb,container,kind){
    const dt=clamp(now-last,0,60);last=now;
    mouth+=(clamp(level)-mouth)*(1-Math.exp(-dt/(level>mouth?39:98)));
    mixer?.update(dt/1000);
-   const elapsed=(now-start)/1000,p=poseFor(mode,elapsed),m=reduce ? .3 : 1;
+   const elapsed=(now-start)/1000,p=poseFor(mode,elapsed),m=(reduce ? .3 : 1)*gain;
    const breath=reduce?0:Math.sin(now*.0015)*.004;
-   container.position.y=(human ? .18 : .30)*p.hop*m;
-   container.rotation.z=(head?.isBone ? 0 : .28)*p.roll*m;
+   container.position.x=bodyRest.x+p.shift*(human ? .75 : 1)*m;
+   container.position.y=bodyRest.y+(human ? .18 : .30)*p.hop*m;
+   container.rotation.y=rotationRest.y+p.turn*m;
+   container.rotation.z=rotationRest.z+(mode==='dance' ? .40 : head?.isBone ? 0 : .28)*p.roll*m;
    if(head&&headRest&&(head.isBone||!human)){
     head.quaternion.copy(headRest)
       .multiply(quat.setFromAxisAngle(axisX,(breath+.62*p.nod)*m))
       .multiply(quat.setFromAxisAngle(axisZ,-p.roll*.55*m));
-   }else container.rotation.x=p.nod*.42*m;
+   }else container.rotation.x=rotationRest.x+p.nod*.42*m;
    if(arm&&armRest&&(!usingWaveClip||elapsed>2))arm.quaternion.copy(armRest).multiply(quat.setFromAxisAngle(armAxis,p.wave*(human ? .32 : .20)*m));
    if(fore&&foreRest&&(!usingWaveClip||elapsed>2))fore.quaternion.copy(foreRest).multiply(quat.setFromAxisAngle(foreAxis,.10*p.wave*Math.sin(elapsed*13)*m));
+   if(otherArm&&otherArmRest)otherArm.quaternion.copy(otherArmRest).multiply(quat.setFromAxisAngle(otherArmAxis,p.otherArm*(human ? .34 : .22)*m));
+   if(otherFore&&otherForeRest)otherFore.quaternion.copy(otherForeRest).multiply(quat.setFromAxisAngle(otherForeAxis,.13*p.otherArm*m));
+   for(const [i,{hip,knee,hipRest,kneeRest}] of legs.entries()){
+    if(hip&&hipRest)hip.quaternion.copy(hipRest).multiply(quat.setFromAxisAngle(axisX,p.steps*(i===0?1:-1)*m));
+    if(knee&&kneeRest)knee.quaternion.copy(kneeRest).multiply(quat.setFromAxisAngle(axisX,p.knee*(i===0 ? .94 : .76)*m));
+   }
    if(jaw&&jawRest)jaw.quaternion.copy(jawRest).multiply(quat.setFromAxisAngle(axisX,(speaking?mouth:0)*.082));
    setChannels(rigMouth,speaking?mouth*.92:0);
-   const joy=mode==='happy'?clamp((1-p.eye)*1.75):0;
-   const concern=mode==='soft'?clamp((1-p.eye)*1.5):0;
+   const joy=clamp(p.smile*gain);
+   const concern=['soft','firm'].includes(mode)?clamp((1-p.eye)*1.5):0;
    const surprise=mode==='surprise'?clamp((p.eye-1)*4):0;
    setChannels(smile,joy*.88);setChannels(smileSides,joy*.88);
    // A small head tilt also conveys delight on rigid models without morphs.

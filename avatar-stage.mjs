@@ -1,5 +1,5 @@
 import {profiles,selectedAvatar,selectAvatar,listenAvatar,displayNameFor,listenAvatarName} from './avatars.mjs?v=9';
-import {bindAvatar} from './avatar-motion.mjs?v=9';
+import {bindAvatar} from './avatar-motion.mjs?v=10';
 import {cameraPresets,initialPreset,savePreset,posterFor,framing,framingDistance} from './camera-presets.mjs?v=8';
 
 const $=id=>document.getElementById(id);
@@ -127,7 +127,7 @@ function load(engine,id,profile){
 }
 function detach(){
  if(active){active.container.removeFromParent();active=null;}
- window.voxelMotion=undefined;
+ window.voxelMotion=undefined;window.voxelMotionCapabilities=undefined;
  window.dispatchEvent(new Event('mascot-motion-state'));
  const canvas=stage.querySelector('canvas');
  if(canvas)canvas.hidden=true;
@@ -156,7 +156,8 @@ async function showAvatar(id){
    if(token!==serial||engine.lost)return;
    active=model;currentEngine=engine;engine.scene.add(model.container);setCamera(engine,model,view,true);
    engine.r.domElement.hidden=false;poster.hidden=true;placeholder.hidden=true;
-   window.voxelMotion=t=>{if(active===model)model.motion.play(t);};
+   window.voxelMotion=(action,strength)=>{if(active===model)model.motion.play(action,strength);};
+   window.voxelMotionCapabilities=model.motion.capabilities;
    window.dispatchEvent(new Event('mascot-motion-state'));
    mode='3d';describe();
  }catch(e){

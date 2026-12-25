@@ -1,0 +1,22 @@
+.stage-debug-row{display:contents}
+.stage-debug-row.debug-open{display:grid;grid-template-columns:minmax(0,1fr) 184px;align-items:stretch}
+#emotionDebug{background:#1c192b;border-left:1px solid #6d5979;padding:5px 8px 7px;display:grid;align-content:center;gap:4px;min-width:0;color:#efe7f6;font-size:.68rem;line-height:1.28}
+#emotionDebug[hidden]{display:none}
+#emotionDebug h2,#emotionDebug p{margin:0}
+#emotionDebug h2{font-size:.75rem}
+.emotion-chart{display:block;width:min(100%,145px);height:auto;margin:auto;color:#a3efdb}
+.emotion-chart text{fill:#f0e4f3;font-size:10px;text-anchor:middle}
+.emotion-values{display:grid;grid-template-columns:1fr 1fr;gap:2px 5px;color:#c2f4e4;font-variant-numeric:tabular-nums}
+.emotion-values span{white-space:nowrap}
+#emotionToggle{font-size:.68rem;padding:2px 5px;min-height:22px;white-space:nowrap}
+#emotionToggle[aria-expanded="true"]{color:#b6f6e5;border-color:#70aa9d}
+#emotionDebug [data-motion-rig]{color:#c9bfd4}
+@media(max-width:620px){
+ .stage-debug-row.debug-open{grid-template-columns:1fr}
+ .presence:has(.debug-open){--scene-h:clamp(72px,calc(var(--view-h,var(--rh)) * .20),150px)}
+ #emotionDebug{border-left:0;border-top:1px solid #6d5979;grid-template-columns:74px minmax(0,1fr);grid-template-rows:auto auto auto auto;gap:3px 8px;align-items:center}
+ .emotion-chart{grid-row:1/5;grid-column:1;width:74px}
+ #emotionDebug h2,#emotionDebug .emotion-values,#emotionDebug p{grid-column:2}
+}
+.compact-view .presence:has(.debug-open){display:block}
+.compact-view .presence:has(.debug-open) .stage{height:53px}
